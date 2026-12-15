@@ -98,6 +98,49 @@
     .rocker-btn:active {
       transform: scale(0.96);
     }
+    /* Control Deck Rocker Switches */
+    .deck-rocker-v {
+      width: 56px;
+      height: 82px;
+      border-radius: 10px;
+      padding: 4px;
+      background: #0f172a;
+      border: 2px solid #334155;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      cursor: pointer;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .deck-rocker-v:hover {
+      border-color: #38bdf8;
+    }
+    .deck-rocker-h {
+      width: 88px;
+      height: 52px;
+      border-radius: 10px;
+      padding: 4px;
+      background: #0f172a;
+      border: 2px solid #334155;
+      display: flex;
+      flex-direction: row;
+      justify-content: space-between;
+      cursor: pointer;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .deck-rocker-h:hover {
+      border-color: #2dd4bf;
+    }
+    .deck-half {
+      flex: 1;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 700;
+      transition: all 0.14s ease;
+    }
     #wire-svg {
       position: absolute;
       inset: 0;
@@ -196,6 +239,12 @@
           <span>帶電顯示</span>
         </button>
 
+        <!-- Control Deck Toggle -->
+        <button id="btn-toggle-deck" type="button" class="px-2.5 py-1.5 text-xs font-medium rounded-lg border transition flex items-center gap-1.5 bg-cyan-500/15 border-cyan-400/50 text-cyan-200 hover:bg-cyan-500/25" title="顯示或隱藏集中開關操控台">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/><line x1="15" y1="4" x2="15" y2="20"/></svg>
+          <span>操控台</span>
+        </button>
+
         <!-- Presets & Saved Circuits Dropdown + Save Button -->
         <div class="flex items-center gap-1.5">
           <div class="relative">
@@ -275,6 +324,39 @@
           <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-sky-400 inline-block"></span>0V 中性線</span>
         </div>
       </div>
+
+      <!-- Centralized Switch Control Deck + Right-Side Lamps Observer -->
+      <section id="control-deck-panel" class="mb-4 bg-slate-900/95 border border-cyan-500/35 rounded-2xl shadow-xl overflow-hidden">
+        <div class="px-4 py-2.5 bg-slate-950/70 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 text-[11px] font-bold">集中操控台</span>
+            <span class="text-xs text-slate-300 font-medium">集中切換開關並於右側即時觀察電燈</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="btn-deck-auto-wired" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 hover:text-white hover:bg-slate-700 text-[11px] font-medium transition" title="自動只顯示目前有接線的開關">
+              只顯示已接線開關
+            </button>
+            <button id="btn-deck-config" type="button" class="px-2.5 py-1 rounded-lg bg-cyan-600/25 border border-cyan-400/50 text-cyan-200 hover:bg-cyan-600/40 text-[11px] font-semibold transition flex items-center gap-1">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+              <span>自訂開關順序與方向</span>
+            </button>
+          </div>
+        </div>
+        <div class="p-3.5 flex flex-col lg:flex-row items-stretch gap-4">
+          <!-- Left/Main: Custom Ordered Switches -->
+          <div class="flex-1 min-w-0 flex flex-col justify-center">
+            <div id="deck-switches-container" class="flex flex-wrap items-center gap-3"></div>
+          </div>
+          <!-- Divider -->
+          <div class="hidden lg:block w-px bg-slate-800 self-stretch"></div>
+          <div class="block lg:hidden h-px bg-slate-800 w-full"></div>
+          <!-- Far Right: Lamps Live Observer -->
+          <div class="lg:w-auto shrink-0 flex flex-col justify-center">
+            <div class="text-[10px] text-slate-400 font-semibold uppercase tracking-wider mb-2 lg:text-center">右側電燈觀察區</div>
+            <div id="deck-lamps-container" class="flex items-center justify-around lg:justify-end gap-3"></div>
+          </div>
+        </div>
+      </section>
 
       <!-- Workbench Board Container -->
       <div id="board-container" class="relative board-surface rounded-2xl border border-slate-700/80 shadow-2xl p-4 sm:p-6">
@@ -554,6 +636,52 @@
     </div>
   </div>
 
+  <!-- Control Deck Customization Modal -->
+  <div id="deck-config-modal" class="fixed inset-0 z-50 hidden bg-black/65 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-lg max-h-[86vh] flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-slate-800">
+        <div>
+          <h3 class="text-sm font-bold text-slate-100">自訂集中操控台配置</h3>
+          <p class="text-[11px] text-slate-400">挑選要顯示的開關、調整排列順序，以及設定上下／左右切換方向</p>
+        </div>
+        <button id="btn-close-deck-modal" type="button" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <!-- Quick Switch Selector Chips -->
+      <div class="p-4 border-b border-slate-800 bg-slate-950/40 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-300">1. 點選要加入／移除的開關</span>
+          <div class="flex items-center gap-1.5">
+            <button id="btn-deck-pick-wired" type="button" class="text-[11px] px-2 py-0.5 rounded bg-cyan-600/20 border border-cyan-500/40 text-cyan-300 hover:bg-cyan-600/35">自動選已接線</button>
+            <button id="btn-deck-pick-all" type="button" class="text-[11px] px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300 hover:text-white">全選</button>
+            <button id="btn-deck-pick-none" type="button" class="text-[11px] px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-rose-300 hover:text-white">全清</button>
+          </div>
+        </div>
+        <div id="deck-chip-picker" class="flex flex-wrap gap-1.5"></div>
+      </div>
+
+      <!-- Ordered List with Up/Down & Vertical/Horizontal Toggles -->
+      <div class="px-4 pt-3 pb-1 text-xs font-semibold text-slate-300 flex items-center justify-between">
+        <span>2. 調整順序與切換方向（由左到右顯示）</span>
+        <span class="text-[11px] font-normal text-slate-400">儲存電路時會一併記住配置</span>
+      </div>
+      <div id="deck-order-list" class="p-4 pt-2 overflow-y-auto flex-1 space-y-2 text-xs"></div>
+
+      <!-- Lamps Visibility -->
+      <div class="px-4 py-3 border-t border-slate-800 bg-slate-950/50 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-3 text-xs">
+          <span class="text-slate-400 font-semibold">右側顯示電燈：</span>
+          <label class="flex items-center gap-1.5 text-slate-200 cursor-pointer"><input type="checkbox" data-deck-lamp="L1" checked class="accent-amber-400" /> L1</label>
+          <label class="flex items-center gap-1.5 text-slate-200 cursor-pointer"><input type="checkbox" data-deck-lamp="L2" checked class="accent-amber-400" /> L2</label>
+          <label class="flex items-center gap-1.5 text-slate-200 cursor-pointer"><input type="checkbox" data-deck-lamp="L3" checked class="accent-amber-400" /> L3</label>
+        </div>
+        <button id="btn-close-deck-modal-footer" type="button" class="px-3.5 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold transition">完成</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Container -->
   <div id="toast-container" class="fixed bottom-14 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
@@ -643,6 +771,20 @@
         switches: {
           S31: 0, S32: 0, S33: 0, S34: 0,
           S41: 0, S42: 0, S43: 0, S44: 0,
+        },
+        deck: {
+          visible: true,
+          switches: [
+            { id: 'S31', dir: 'vertical', flip: false },
+            { id: 'S32', dir: 'vertical', flip: false },
+            { id: 'S33', dir: 'vertical', flip: false },
+            { id: 'S34', dir: 'vertical', flip: false },
+            { id: 'S41', dir: 'horizontal', flip: false },
+            { id: 'S42', dir: 'horizontal', flip: false },
+            { id: 'S43', dir: 'horizontal', flip: false },
+            { id: 'S44', dir: 'horizontal', flip: false },
+          ],
+          lamps: ['L1', 'L2', 'L3'],
         },
         sim: {
           shortCircuit: false,
@@ -840,6 +982,7 @@
             name: circuitObj.name,
             wires: circuitObj.wires,
             switches: circuitObj.switches,
+            deck: circuitObj.deck || null,
             savedAt: circuitObj.savedAt,
             authorEmail: state.user.email,
             updatedAt: Date.now(),
@@ -1426,6 +1569,254 @@
         });
       }
 
+      const DECK_STORAGE_KEY = 'wiring_sim_deck_config_v1';
+      const ALL_SWITCHES = [...S3_LIST, ...S4_LIST];
+
+      function loadDeckConfig() {
+        const saved = safeReadJson(DECK_STORAGE_KEY, null);
+        if (!saved) return;
+        const validSw = new Set(ALL_SWITCHES);
+        if (Array.isArray(saved.switches)) {
+          state.deck.switches = saved.switches
+            .filter(item => item && validSw.has(item.id))
+            .map(item => ({ id: item.id, dir: item.dir === 'horizontal' ? 'horizontal' : 'vertical', flip: Boolean(item.flip) }));
+        }
+        if (Array.isArray(saved.lamps)) {
+          state.deck.lamps = saved.lamps.filter(l => LAMPS.includes(l));
+        }
+        if (typeof saved.visible === 'boolean') {
+          state.deck.visible = saved.visible;
+        }
+      }
+
+      function persistDeckConfig() {
+        safeWriteJson(DECK_STORAGE_KEY, state.deck);
+      }
+
+      function getWiredSwitchIds() {
+        const wired = new Set();
+        state.wires.forEach(w => {
+          const fSw = w.from.split('_')[0];
+          const tSw = w.to.split('_')[0];
+          if (ALL_SWITCHES.includes(fSw)) wired.add(fSw);
+          if (ALL_SWITCHES.includes(tSw)) wired.add(tSw);
+        });
+        return ALL_SWITCHES.filter(id => wired.has(id));
+      }
+
+      function selectOnlyWiredSwitches() {
+        const wiredIds = getWiredSwitchIds();
+        if (wiredIds.length === 0) {
+          showToast('目前盤面上尚未接任何開關導線', 'warn');
+          return;
+        }
+        const prevMap = new Map(state.deck.switches.map(s => [s.id, s]));
+        state.deck.switches = wiredIds.map(id => {
+          const prev = prevMap.get(id);
+          return {
+            id,
+            dir: prev ? prev.dir : (S4_LIST.includes(id) ? 'horizontal' : 'vertical'),
+            flip: prev ? Boolean(prev.flip) : false,
+          };
+        });
+        persistDeckConfig();
+        renderControlDeck();
+        if (!document.getElementById('deck-config-modal').classList.contains('hidden')) {
+          renderDeckConfigModal();
+        }
+        showToast(`已自動篩選 ${wiredIds.length} 顆已接線開關（${wiredIds.join('、')}）`, 'success');
+      }
+
+      function renderControlDeck() {
+        const panel = document.getElementById('control-deck-panel');
+        const toggleBtn = document.getElementById('btn-toggle-deck');
+        if (!panel) return;
+        panel.classList.toggle('hidden', !state.deck.visible);
+        if (toggleBtn) {
+          toggleBtn.className = state.deck.visible
+            ? 'px-2.5 py-1.5 text-xs font-medium rounded-lg border transition flex items-center gap-1.5 bg-cyan-500/15 border-cyan-400/50 text-cyan-200 hover:bg-cyan-500/25'
+            : 'px-2.5 py-1.5 text-xs font-medium rounded-lg border transition flex items-center gap-1.5 bg-slate-800 border-slate-700 text-slate-400 hover:text-slate-200';
+        }
+        if (!state.deck.visible) return;
+
+        // 1. Render Switches in custom order & direction
+        const swWrap = document.getElementById('deck-switches-container');
+        swWrap.innerHTML = '';
+        if (state.deck.switches.length === 0) {
+          swWrap.innerHTML = '<div class="text-xs text-slate-500 py-3">尚未選擇任何開關，請點擊右上角「自訂開關順序與方向」加入開關。</div>';
+        } else {
+          state.deck.switches.forEach(item => {
+            const id = item.id;
+            const isS3 = S3_LIST.includes(id);
+            const st = state.switches[id];
+            const isHoriz = item.dir === 'horizontal';
+            const isFlipped = Boolean(item.flip);
+            const label0 = isS3 ? '0-1' : '平行';
+            const label1 = isS3 ? '0-3' : '交叉';
+            const firstLabel = isFlipped ? label1 : label0;
+            const secondLabel = isFlipped ? label0 : label1;
+            const firstActive = isFlipped ? (st === 1) : (st === 0);
+            const secondActive = isFlipped ? (st === 0) : (st === 1);
+            const accentText = isS3 ? 'text-indigo-300' : 'text-teal-300';
+            const activeBg = isS3
+              ? 'bg-indigo-500/35 text-indigo-100 border border-indigo-400/70 shadow-[0_0_10px_rgba(99,102,241,0.35)]'
+              : 'bg-teal-500/35 text-teal-100 border border-teal-400/70 shadow-[0_0_10px_rgba(45,212,191,0.35)]';
+            const inactiveBg = 'bg-slate-800/70 text-slate-500 border border-transparent';
+
+            const tile = document.createElement('div');
+            tile.className = 'bg-slate-950/75 border border-slate-800 rounded-xl px-3 py-2.5 flex flex-col items-center gap-2 min-w-[92px]';
+            tile.innerHTML = `
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-bold font-mono-num ${accentText}">${id}</span>
+                <span class="text-[9px] px-1 py-0.5 rounded bg-slate-800 text-slate-400">${isHoriz ? '↔左右' : '↕上下'}</span>
+              </div>
+              <button type="button" data-deck-toggle="${id}" class="${isHoriz ? 'deck-rocker-h' : 'deck-rocker-v'}" title="點擊切換 ${id}">
+                <span class="deck-half ${firstActive ? activeBg : inactiveBg}">${isHoriz ? '← ' : '↑ '}${firstLabel}</span>
+                <span class="deck-half ${secondActive ? activeBg : inactiveBg}">${isHoriz ? '→ ' : '↓ '}${secondLabel}</span>
+              </button>
+            `;
+            tile.querySelector('[data-deck-toggle]').addEventListener('click', () => {
+              state.switches[id] = state.switches[id] === 0 ? 1 : 0;
+              playSound('switch');
+              updateAllUI();
+            });
+            swWrap.appendChild(tile);
+          });
+        }
+
+        // 2. Render Right-Side Lamps Live Observer
+        const lampWrap = document.getElementById('deck-lamps-container');
+        lampWrap.innerHTML = '';
+        const activeLamps = state.deck.lamps.length > 0 ? state.deck.lamps : LAMPS;
+        activeLamps.forEach(id => {
+          const info = state.sim.lampStatus[id];
+          const isLit = info.ratio > 0.05;
+          const isFull = info.ratio >= 0.85;
+          const card = document.createElement('div');
+          card.className = isLit
+            ? 'bg-amber-500/10 border border-amber-400/50 rounded-xl px-3 py-2 flex flex-col items-center gap-1 min-w-[72px] transition'
+            : 'bg-slate-950/80 border border-slate-800 rounded-xl px-3 py-2 flex flex-col items-center gap-1 min-w-[72px] transition';
+          card.innerHTML = `
+            <span class="text-xs font-bold font-mono-num ${isLit ? 'text-amber-300' : 'text-slate-400'}">${id}</span>
+            <svg class="w-9 h-10" viewBox="0 0 48 58" fill="none" style="filter:${isLit ? (isFull ? 'drop-shadow(0 0 10px rgba(250,204,21,0.9))' : 'drop-shadow(0 0 5px rgba(234,179,8,0.6))') : 'none'}">
+              <path d="M24 4C14.6 4 7 11.6 7 21c0 6.1 3.2 11.4 8 14.4V40c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-4.6c4.8-3 8-8.3 8-14.4 0-9.4-7.6-17-17-17z" fill="${isLit ? (isFull ? '#fef08a' : '#ca8a04') : '#1e293b'}" stroke="${isLit ? '#facc15' : '#64748b'}" stroke-width="2.2"/>
+              <path d="M19 36v-9l2.5-3 2.5 3 2.5-3 2.5 3v9" stroke="${isLit ? '#ffffff' : '#475569'}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              <rect x="16" y="42" width="16" height="4" rx="1" fill="#94a3b8"/>
+              <rect x="17.5" y="46" width="13" height="3.5" rx="1" fill="#64748b"/>
+            </svg>
+            <span class="text-[10px] font-mono-num font-bold ${isLit ? 'text-amber-300' : 'text-slate-500'}">${isLit ? `${info.vDrop}V 亮` : '滅'}</span>
+          `;
+          lampWrap.appendChild(card);
+        });
+      }
+
+      function renderDeckConfigModal() {
+        // 1. Render switch toggle chips
+        const picker = document.getElementById('deck-chip-picker');
+        picker.innerHTML = '';
+        const selectedIds = new Set(state.deck.switches.map(s => s.id));
+        ALL_SWITCHES.forEach(id => {
+          const isSel = selectedIds.has(id);
+          const isS3 = S3_LIST.includes(id);
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = isSel
+            ? (isS3
+                ? 'px-2.5 py-1 rounded-lg text-xs font-bold font-mono-num bg-indigo-600/35 border border-indigo-400 text-indigo-100 transition'
+                : 'px-2.5 py-1 rounded-lg text-xs font-bold font-mono-num bg-teal-600/35 border border-teal-400 text-teal-100 transition')
+            : 'px-2.5 py-1 rounded-lg text-xs font-semibold font-mono-num bg-slate-800 border border-slate-700 text-slate-400 hover:text-slate-200 transition';
+          btn.textContent = (isSel ? '✓ ' : '+ ') + id;
+          btn.addEventListener('click', () => {
+            if (isSel) {
+              state.deck.switches = state.deck.switches.filter(s => s.id !== id);
+            } else {
+              state.deck.switches.push({ id, dir: isS3 ? 'vertical' : 'horizontal', flip: false });
+            }
+            persistDeckConfig();
+            renderDeckConfigModal();
+            renderControlDeck();
+            requestAnimationFrame(() => renderWires());
+          });
+          picker.appendChild(btn);
+        });
+
+        // 2. Render ordered switch rows
+        const listEl = document.getElementById('deck-order-list');
+        if (state.deck.switches.length === 0) {
+          listEl.innerHTML = '<div class="text-center text-slate-500 py-6">請先從上方點選要放到操控台的開關。</div>';
+        } else {
+          listEl.innerHTML = '';
+          state.deck.switches.forEach((item, idx) => {
+            const isS3 = S3_LIST.includes(item.id);
+            const isHoriz = item.dir === 'horizontal';
+            const isFlipped = Boolean(item.flip);
+            const baseName = isS3 ? '0-1' : '平行';
+            const posText = isHoriz
+              ? (isFlipped ? `${baseName}在右` : `${baseName}在左`)
+              : (isFlipped ? `${baseName}在下` : `${baseName}在上`);
+            const row = document.createElement('div');
+            row.className = 'flex flex-wrap items-center justify-between gap-2 bg-slate-800/75 border border-slate-700/80 rounded-lg px-3 py-2';
+            row.innerHTML = `
+              <div class="flex items-center gap-2">
+                <span class="font-mono-num text-[11px] text-slate-500 w-5">#${idx + 1}</span>
+                <span class="font-mono-num font-bold text-xs ${isS3 ? 'text-indigo-300' : 'text-teal-300'}">${item.id}</span>
+                <span class="text-[11px] text-slate-400 hidden sm:inline">${isS3 ? '三路' : '四路'}</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button type="button" data-action="dir" class="px-2 py-1 rounded-md border text-[11px] font-semibold transition ${isHoriz ? 'bg-teal-500/20 border-teal-400/50 text-teal-200' : 'bg-indigo-500/20 border-indigo-400/50 text-indigo-200'}">
+                  ${isHoriz ? '↔ 左右' : '↕ 上下'}
+                </button>
+                <button type="button" data-action="flip" class="px-2 py-1 rounded-md border text-[11px] font-semibold transition ${isFlipped ? 'bg-amber-500/20 border-amber-400/50 text-amber-200' : 'bg-slate-700/80 border-slate-600 text-slate-200 hover:bg-slate-700'}" title="對調接點方向">
+                  ${posText}
+                </button>
+                <button type="button" data-action="up" ${idx === 0 ? 'disabled' : ''} class="px-2 py-1 rounded bg-slate-700 hover:bg-slate-600 disabled:opacity-30 text-slate-100 text-[11px]" title="往前移">↑</button>
+                <button type="button" data-action="down" ${idx === state.deck.switches.length - 1 ? 'disabled' : ''} class="px-2 py-1 rounded bg-slate-700 hover:bg-slate-600 disabled:opacity-30 text-slate-100 text-[11px]" title="往後移">↓</button>
+                <button type="button" data-action="remove" class="px-2 py-1 rounded bg-rose-600/20 hover:bg-rose-600/40 text-rose-300 text-[11px]" title="移除">✕</button>
+              </div>
+            `;
+            row.querySelector('[data-action="dir"]').addEventListener('click', () => {
+              item.dir = item.dir === 'horizontal' ? 'vertical' : 'horizontal';
+              persistDeckConfig();
+              renderDeckConfigModal();
+              renderControlDeck();
+            });
+            row.querySelector('[data-action="flip"]').addEventListener('click', () => {
+              item.flip = !item.flip;
+              persistDeckConfig();
+              renderDeckConfigModal();
+              renderControlDeck();
+            });
+            row.querySelector('[data-action="up"]').addEventListener('click', () => {
+              if (idx === 0) return;
+              [state.deck.switches[idx - 1], state.deck.switches[idx]] = [state.deck.switches[idx], state.deck.switches[idx - 1]];
+              persistDeckConfig();
+              renderDeckConfigModal();
+              renderControlDeck();
+            });
+            row.querySelector('[data-action="down"]').addEventListener('click', () => {
+              if (idx >= state.deck.switches.length - 1) return;
+              [state.deck.switches[idx], state.deck.switches[idx + 1]] = [state.deck.switches[idx + 1], state.deck.switches[idx]];
+              persistDeckConfig();
+              renderDeckConfigModal();
+              renderControlDeck();
+            });
+            row.querySelector('[data-action="remove"]').addEventListener('click', () => {
+              state.deck.switches.splice(idx, 1);
+              persistDeckConfig();
+              renderDeckConfigModal();
+              renderControlDeck();
+              requestAnimationFrame(() => renderWires());
+            });
+            listEl.appendChild(row);
+          });
+        }
+
+        // 3. Sync lamp checkboxes
+        document.querySelectorAll('[data-deck-lamp]').forEach(cb => {
+          cb.checked = state.deck.lamps.includes(cb.dataset.deckLamp);
+        });
+      }
+
       function updateAllUI() {
         solveCircuit();
 
@@ -1547,6 +1938,7 @@
         document.getElementById('footer-wire-info').textContent = `已接導線：${count} 條`;
         document.getElementById('btn-undo').disabled = count === 0;
 
+        renderControlDeck();
         renderWires();
         if (!document.getElementById('wire-modal').classList.contains('hidden')) renderWireListModal();
       }
@@ -1749,6 +2141,7 @@
             name: c.name.trim() || '未命名電路',
             wires: c.wires.filter(w => w && TERMINAL_LABELS[w.from] && TERMINAL_LABELS[w.to]),
             switches: c.switches || {},
+            deck: c.deck || null,
             savedAt: c.savedAt || '',
           };
           if (byId.has(clean.id)) return;
@@ -1912,6 +2305,16 @@
           Object.keys(state.switches).forEach(k => {
             if (found.switches[k] === 0 || found.switches[k] === 1) state.switches[k] = found.switches[k];
           });
+        }
+        if (found.deck && Array.isArray(found.deck.switches)) {
+          const validSw = new Set([...S3_LIST, ...S4_LIST]);
+          state.deck.switches = found.deck.switches
+            .filter(item => item && validSw.has(item.id))
+            .map(item => ({ id: item.id, dir: item.dir === 'horizontal' ? 'horizontal' : 'vertical', flip: Boolean(item.flip) }));
+          if (Array.isArray(found.deck.lamps)) {
+            state.deck.lamps = found.deck.lamps.filter(l => LAMPS.includes(l));
+          }
+          persistDeckConfig();
         }
         (found.wires || []).forEach(w => {
           if (TERMINAL_LABELS[w.from] && TERMINAL_LABELS[w.to]) addWire(w.from, w.to, w.color || '#ef4444', true);
@@ -2091,6 +2494,7 @@
             document.getElementById('wire-modal').classList.add('hidden');
             document.getElementById('save-modal').classList.add('hidden');
             document.getElementById('auth-modal').classList.add('hidden');
+            document.getElementById('deck-config-modal').classList.add('hidden');
           } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
             if (state.wires.length > 0 && document.activeElement.tagName !== 'INPUT') {
               e.preventDefault();
@@ -2270,6 +2674,10 @@
               name,
               wires: state.wires.map(w => ({ from: w.from, to: w.to, color: w.color })),
               switches: { ...state.switches },
+              deck: {
+                switches: state.deck.switches.map(s => ({ id: s.id, dir: s.dir, flip: Boolean(s.flip) })),
+                lamps: [...state.deck.lamps],
+              },
               savedAt,
             });
             state.saveModalTab = scope;
@@ -2343,6 +2751,64 @@
         document.getElementById('wire-modal').addEventListener('click', (e) => {
           if (e.target.id === 'wire-modal') document.getElementById('wire-modal').classList.add('hidden');
         });
+        // Control Deck Toggle & Config Modal
+        document.getElementById('btn-toggle-deck').addEventListener('click', () => {
+          state.deck.visible = !state.deck.visible;
+          persistDeckConfig();
+          renderControlDeck();
+          requestAnimationFrame(() => renderWires());
+        });
+        document.getElementById('btn-deck-auto-wired').addEventListener('click', selectOnlyWiredSwitches);
+        document.getElementById('btn-deck-config').addEventListener('click', () => {
+          renderDeckConfigModal();
+          document.getElementById('deck-config-modal').classList.remove('hidden');
+        });
+        document.getElementById('btn-close-deck-modal').addEventListener('click', () => {
+          document.getElementById('deck-config-modal').classList.add('hidden');
+        });
+        document.getElementById('btn-close-deck-modal-footer').addEventListener('click', () => {
+          document.getElementById('deck-config-modal').classList.add('hidden');
+        });
+        document.getElementById('deck-config-modal').addEventListener('click', (e) => {
+          if (e.target.id === 'deck-config-modal') document.getElementById('deck-config-modal').classList.add('hidden');
+        });
+        document.getElementById('btn-deck-pick-wired').addEventListener('click', selectOnlyWiredSwitches);
+        document.getElementById('btn-deck-pick-all').addEventListener('click', () => {
+          const prevMap = new Map(state.deck.switches.map(s => [s.id, s]));
+          state.deck.switches = ALL_SWITCHES.map(id => {
+            const prev = prevMap.get(id);
+            return {
+              id,
+              dir: prev ? prev.dir : (S4_LIST.includes(id) ? 'horizontal' : 'vertical'),
+              flip: prev ? Boolean(prev.flip) : false,
+            };
+          });
+          persistDeckConfig();
+          renderDeckConfigModal();
+          renderControlDeck();
+          requestAnimationFrame(() => renderWires());
+        });
+        document.getElementById('btn-deck-pick-none').addEventListener('click', () => {
+          state.deck.switches = [];
+          persistDeckConfig();
+          renderDeckConfigModal();
+          renderControlDeck();
+          requestAnimationFrame(() => renderWires());
+        });
+        document.querySelectorAll('[data-deck-lamp]').forEach(cb => {
+          cb.addEventListener('change', () => {
+            const id = cb.dataset.deckLamp;
+            if (cb.checked) {
+              if (!state.deck.lamps.includes(id)) state.deck.lamps.push(id);
+            } else {
+              state.deck.lamps = state.deck.lamps.filter(l => l !== id);
+            }
+            state.deck.lamps.sort((a, b) => LAMPS.indexOf(a) - LAMPS.indexOf(b));
+            persistDeckConfig();
+            renderControlDeck();
+          });
+        });
+
         document.getElementById('btn-sound').addEventListener('click', () => {
           state.soundEnabled = !state.soundEnabled;
           document.getElementById('icon-sound-on').classList.toggle('hidden', !state.soundEnabled);
@@ -2360,6 +2826,7 @@
       // 11. Init
       // =========================================================================
       function init() {
+        loadDeckConfig();
         buildColorPicker();
         buildLamps();
         buildS3Switches();
