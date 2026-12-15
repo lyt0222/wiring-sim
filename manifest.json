@@ -1,0 +1,18 @@
+{
+  "name": "電燈配線模擬盤 — 三路／四路開關實習板",
+  "short_name": "配線模擬盤",
+  "description": "互動式室內配線模擬盤，支援 S31–S34 三路開關、S41–S44 四路開關、L1–L3 電燈與雲端電路管理。",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0b1120",
+  "theme_color": "#0f172a",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,2404 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="電燈配線模擬盤" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <title>電燈配線模擬盤 — 三路 / 四路開關互動實習板</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style id="app-custom-style">
+    :root {
+      --font-sans: 'Inter', 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+    body {
+      font-family: var(--font-sans);
+      background-color: #0b1120;
+      color: #e2e8f0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .font-mono-num {
+      font-family: var(--font-mono);
+    }
+    .board-surface {
+      background-color: #111827;
+      background-image:
+        radial-gradient(rgba(148, 163, 184, 0.14) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(30, 41, 59, 0.35), rgba(15, 23, 42, 0.7));
+      background-size: 20px 20px, 100% 100%;
+    }
+    .terminal-btn {
+      position: relative;
+      width: 28px;
+      height: 28px;
+      border-radius: 9999px;
+      border: 2px solid #94a3b8;
+      background: radial-gradient(circle at 35% 35%, #f8fafc 0%, #cbd5e1 45%, #64748b 100%);
+      box-shadow: inset 0 1px 2px rgba(255,255,255,0.6), 0 2px 4px rgba(0,0,0,0.6);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: crosshair;
+      transition: transform 0.12s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+      z-index: 20;
+    }
+    .terminal-btn::after {
+      content: '';
+      width: 14px;
+      height: 2px;
+      background: rgba(30, 41, 59, 0.55);
+      transform: rotate(-35deg);
+      border-radius: 1px;
+      pointer-events: none;
+    }
+    .terminal-btn:hover {
+      transform: scale(1.18);
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.35), 0 2px 6px rgba(0,0,0,0.7);
+    }
+    .terminal-btn.is-selected {
+      transform: scale(1.22);
+      border-color: #facc15;
+      box-shadow: 0 0 0 4px rgba(250, 204, 21, 0.45), 0 0 14px rgba(250, 204, 21, 0.7);
+      animation: pulse-ring 1.1s infinite;
+    }
+    .terminal-btn.volt-live {
+      border-color: #ef4444;
+      box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.45), 0 0 10px rgba(239, 68, 68, 0.65);
+    }
+    .terminal-btn.volt-neutral {
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.4);
+    }
+    .terminal-btn.volt-mid {
+      border-color: #f59e0b;
+      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.45);
+    }
+    .terminal-btn.volt-short {
+      border-color: #f43f5e;
+      box-shadow: 0 0 0 4px rgba(244, 63, 94, 0.7), 0 0 16px rgba(244, 63, 94, 0.9);
+    }
+    @keyframes pulse-ring {
+      0%, 100% { box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.55); }
+      50% { box-shadow: 0 0 0 7px rgba(250, 204, 21, 0.15); }
+    }
+    .rocker-btn {
+      position: relative;
+      transition: all 0.15s ease;
+    }
+    .rocker-btn:active {
+      transform: scale(0.96);
+    }
+    #wire-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 15;
+      overflow: visible;
+    }
+    .wire-hit {
+      pointer-events: stroke;
+      cursor: pointer;
+    }
+    .wire-path {
+      transition: filter 0.15s ease, stroke-width 0.15s ease;
+    }
+    .mode-cut .wire-hit {
+      cursor: not-allowed;
+    }
+    .wire-group:hover .wire-path {
+      filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.75));
+      stroke-width: 5.5;
+    }
+    .wire-energized-dash {
+      stroke-dasharray: 8 10;
+      animation: flow-dash 0.9s linear infinite;
+    }
+    @keyframes flow-dash {
+      from { stroke-dashoffset: 36; }
+      to { stroke-dashoffset: 0; }
+    }
+    .lamp-bulb {
+      transition: filter 0.2s ease, opacity 0.2s ease;
+    }
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Control Bar -->
+  <header class="sticky top-0 z-40 bg-slate-900/95 backdrop-blur border-b border-slate-700/80 px-3 py-2.5 shadow-lg">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2.5">
+      <!-- Brand / Title -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-400 shrink-0">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 18h6"></path>
+            <path d="M10 22h4"></path>
+            <path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"></path>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-bold text-slate-100 leading-tight tracking-tight">電燈配線模擬盤</h1>
+            <span id="cloud-status-badge" class="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-400">預覽體驗模式</span>
+          </div>
+          <p class="text-[11px] text-slate-400 hidden sm:block">三路開關 S31–S34 ・ 四路開關 S41–S44 ・ 電燈 L1–L3</p>
+        </div>
+      </div>
+
+      <!-- Mode, Presets, Save, Account Controls -->
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Mode Toggle -->
+        <div class="inline-flex rounded-lg bg-slate-800 p-0.5 border border-slate-700" role="group" aria-label="操作模式">
+          <button id="btn-mode-wire" type="button" class="px-2.5 py-1 text-xs font-medium rounded-md transition flex items-center gap-1.5 bg-sky-600 text-white shadow">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 12h16M12 4v16"/></svg>
+            接線
+          </button>
+          <button id="btn-mode-cut" type="button" class="px-2.5 py-1 text-xs font-medium rounded-md transition flex items-center gap-1.5 text-slate-300 hover:text-white">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>
+            剪線
+          </button>
+        </div>
+
+        <!-- Color Palette -->
+        <div id="color-picker" class="flex items-center gap-1 bg-slate-800 px-2 py-1 rounded-lg border border-slate-700" title="選擇導線顏色">
+          <span class="text-[11px] text-slate-400 mr-0.5 hidden md:inline">線色</span>
+        </div>
+
+        <!-- Live Voltage Overlay Toggle -->
+        <button id="btn-toggle-voltage" type="button" class="px-2.5 py-1.5 text-xs font-medium rounded-lg border transition flex items-center gap-1.5 bg-amber-500/15 border-amber-400/50 text-amber-300 hover:bg-amber-500/25" title="顯示火線(紅)/中性線(藍)帶電狀態">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <span>帶電顯示</span>
+        </button>
+
+        <!-- Presets & Saved Circuits Dropdown + Save Button -->
+        <div class="flex items-center gap-1.5">
+          <div class="relative">
+            <select id="preset-select" aria-label="載入範例或已存線路" class="bg-slate-800 border border-slate-700 text-slate-200 text-xs rounded-lg px-2.5 py-1.5 pr-7 focus:outline-none focus:border-sky-500 cursor-pointer max-w-[230px]">
+              <option value="">載入範例線路…</option>
+              <optgroup label="內建基礎範例">
+                <option value="preset_2way">範例 1：兩處控制 L1（S31+S32）</option>
+                <option value="preset_3way">範例 2：三處控制 L1（S31+S41+S32）</option>
+                <option value="preset_all">範例 3：三燈獨立多處控制（全元件展示）</option>
+              </optgroup>
+              <optgroup id="public-presets-optgroup" label="公開範例電路（管理員發布）"></optgroup>
+              <optgroup id="saved-circuits-optgroup" label="我的私人電路（僅本人可見）"></optgroup>
+            </select>
+          </div>
+          <button id="btn-save-circuit" type="button" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-emerald-600/20 border border-emerald-500/50 text-emerald-300 hover:bg-emerald-600/35 hover:text-emerald-100 transition flex items-center gap-1 shrink-0" title="儲存至個人電路或發布為公開範例">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+            <span>儲存線路</span>
+          </button>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex items-center gap-1">
+          <button id="btn-undo" type="button" class="px-2 py-1.5 text-xs font-medium rounded-lg bg-slate-800 border border-slate-700 text-slate-300 hover:text-white hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition" title="復原上一條導線 (Ctrl+Z)">
+            復原
+          </button>
+          <button id="btn-clear" type="button" class="px-2 py-1.5 text-xs font-medium rounded-lg bg-slate-800 border border-slate-700 text-rose-300 hover:text-white hover:bg-rose-600/80 hover:border-rose-500 transition" title="清除所有導線">
+            清空
+          </button>
+          <button id="btn-wire-list" type="button" class="px-2 py-1.5 text-xs font-medium rounded-lg bg-slate-800 border border-slate-700 text-slate-300 hover:text-white hover:bg-slate-700 transition flex items-center gap-1" title="檢視或管理所有接線">
+            <span>清單</span>
+            <span id="wire-count-badge" class="font-mono-num bg-slate-700 text-sky-300 px-1.5 rounded text-[11px]">0</span>
+          </button>
+          <button id="btn-sound" type="button" class="p-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 hover:text-white transition" title="切換開關音效" aria-label="切換音效">
+            <svg id="icon-sound-on" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+            <svg id="icon-sound-off" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+          </button>
+          <!-- Install PWA button (shown automatically when installable) -->
+          <button id="btn-install-pwa" type="button" class="hidden px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-violet-600/25 border border-violet-400/50 text-violet-200 hover:bg-violet-600/40 transition flex items-center gap-1" title="安裝到電腦或手機桌面">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>安裝 App</span>
+          </button>
+          <!-- Account / Login Button -->
+          <button id="btn-account" type="button" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600/25 border border-indigo-400/50 text-indigo-200 hover:bg-indigo-600/40 transition flex items-center gap-1.5 shrink-0" title="登入帳號或管理權限">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            <span id="account-btn-label">登入 / 註冊</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Short Circuit Alert Banner -->
+  <div id="short-alert" class="hidden bg-rose-600/95 text-white px-4 py-2 text-xs sm:text-sm font-medium border-b border-rose-400 shadow-lg z-30">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <svg class="w-5 h-5 shrink-0 animate-bounce" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        <span>偵測到電源短路（L 火線與 N 中性線直接導通）！NFB 無熔絲開關已自動跳脫保護，請檢查並移除短路導線後再復歸送電。</span>
+      </div>
+      <button id="btn-reset-breaker-banner" type="button" class="px-3 py-1 rounded bg-white text-rose-700 font-bold text-xs hover:bg-rose-50 transition">
+        嘗試復歸送電
+      </button>
+    </div>
+  </div>
+
+  <!-- Main Simulation Board -->
+  <main class="flex-1 p-3 sm:p-5 overflow-x-hidden">
+    <div class="max-w-7xl mx-auto">
+      <!-- Quick Hint Bar -->
+      <div class="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 bg-slate-900/70 border border-slate-800 rounded-xl px-3.5 py-2">
+        <div id="hint-text" class="flex items-center gap-2">
+          <span class="inline-block w-2 h-2 rounded-full bg-sky-400"></span>
+          <span><strong class="text-slate-200">操作提示：</strong>點選任兩個螺絲端子即可拉線；登入個人帳號可存「私人電路」，<strong class="text-amber-300">管理員帳號</strong>可將電路發布至「公開範例電路」讓所有人看到。</span>
+        </div>
+        <div class="flex items-center gap-3 text-[11px] shrink-0">
+          <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-red-500 inline-block"></span>110V 火線</span>
+          <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span>分壓(串聯)</span>
+          <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-sky-400 inline-block"></span>0V 中性線</span>
+        </div>
+      </div>
+
+      <!-- Workbench Board Container -->
+      <div id="board-container" class="relative board-surface rounded-2xl border border-slate-700/80 shadow-2xl p-4 sm:p-6">
+        <svg id="wire-svg" aria-label="配線圖層">
+          <defs>
+            <filter id="wire-shadow" x="-20%" y="-20%" width="140%" height="140%">
+              <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#000000" flood-opacity="0.55"/>
+            </filter>
+          </defs>
+          <g id="wires-layer"></g>
+          <path id="preview-wire" d="" fill="none" stroke="#facc15" stroke-width="3.5" stroke-dasharray="7 5" stroke-linecap="round" class="hidden"></path>
+        </svg>
+
+        <!-- ROW 1: Power Supply + Junctions + Lamps (L1, L2, L3) -->
+        <section class="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-4 mb-6">
+          <div class="lg:col-span-5 bg-slate-900/90 border border-slate-700 rounded-xl p-4 shadow-md flex flex-col justify-between gap-4">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+              <div>
+                <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Power Supply</span>
+                <h2 class="text-sm font-bold text-slate-100 flex items-center gap-2">交流電源 AC 110V &amp; NFB</h2>
+              </div>
+              <button id="btn-nfb" type="button" class="rocker-btn flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-bold shadow-inner transition bg-emerald-600/25 border-emerald-400/60 text-emerald-300">
+                <span id="nfb-led" class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
+                <span id="nfb-label">NFB 送電 ON</span>
+              </button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 items-center">
+              <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-3 flex items-center justify-around">
+                <div class="flex flex-col items-center gap-1.5">
+                  <span class="text-xs font-bold text-rose-400 font-mono-num">L (火線)</span>
+                  <button type="button" class="terminal-btn" data-terminal="PWR_L" title="電源火線 L (110V)"></button>
+                  <span class="text-[10px] text-slate-400 font-mono-num">110V</span>
+                </div>
+                <div class="h-10 w-px bg-slate-800"></div>
+                <div class="flex flex-col items-center gap-1.5">
+                  <span class="text-xs font-bold text-sky-400 font-mono-num">N (中性線)</span>
+                  <button type="button" class="terminal-btn" data-terminal="PWR_N" title="電源中性線 N (0V)"></button>
+                  <span class="text-[10px] text-slate-400 font-mono-num">0V</span>
+                </div>
+              </div>
+
+              <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-3">
+                <div class="text-[10px] text-slate-400 text-center mb-2 font-medium">輔助中繼端子台（分線用）</div>
+                <div class="flex items-center justify-around">
+                  <div class="flex flex-col items-center gap-1">
+                    <button type="button" class="terminal-btn" data-terminal="J1" title="中繼端子 J1"></button>
+                    <span class="text-[10px] text-slate-400 font-mono-num">J1</span>
+                  </div>
+                  <div class="flex flex-col items-center gap-1">
+                    <button type="button" class="terminal-btn" data-terminal="J2" title="中繼端子 J2"></button>
+                    <span class="text-[10px] text-slate-400 font-mono-num">J2</span>
+                  </div>
+                  <div class="flex flex-col items-center gap-1">
+                    <button type="button" class="terminal-btn" data-terminal="J3" title="中繼端子 J3"></button>
+                    <span class="text-[10px] text-slate-400 font-mono-num">J3</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="lg:col-span-7 bg-slate-900/90 border border-slate-700 rounded-xl p-4 shadow-md">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-2.5 mb-3">
+              <div>
+                <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Loads</span>
+                <h2 class="text-sm font-bold text-slate-100">電燈負載區（L1 / L2 / L3）</h2>
+              </div>
+              <span class="text-[11px] text-slate-400">無極性 AC 110V 燈座</span>
+            </div>
+            <div id="lamps-grid" class="grid grid-cols-3 gap-3"></div>
+          </div>
+        </section>
+
+        <!-- ROW 2: Four 3-Way Switches (S31, S32, S33, S34) -->
+        <section class="relative z-10 mb-6">
+          <div class="flex items-center justify-between mb-2.5 px-1">
+            <h2 class="text-xs sm:text-sm font-bold text-slate-200 flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded bg-indigo-500/20 border border-indigo-400/40 text-indigo-300 font-mono-num text-xs">3-WAY</span>
+              三路開關區（S31、S32、S33、S34）
+            </h2>
+            <span class="text-[11px] text-slate-400">0 為共同點（COM），切換導通 0–1 或 0–3</span>
+          </div>
+          <div id="s3-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+        </section>
+
+        <!-- ROW 3: Four 4-Way Switches (S41, S42, S43, S44) -->
+        <section class="relative z-10">
+          <div class="flex items-center justify-between mb-2.5 px-1">
+            <h2 class="text-xs sm:text-sm font-bold text-slate-200 flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded bg-teal-500/20 border border-teal-400/40 text-teal-300 font-mono-num text-xs">4-WAY</span>
+              四路開關區（S41、S42、S43、S44）
+            </h2>
+            <span class="text-[11px] text-slate-400">切換平行（1–2 / 3–4）與交叉（1–4 / 3–2）導通</span>
+          </div>
+          <div id="s4-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <!-- Bottom Live Telemetry Footer -->
+  <footer class="bg-slate-900/95 border-t border-slate-800 px-4 py-2.5 text-xs">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div id="footer-lamp-status" class="flex flex-wrap items-center gap-3"></div>
+      <div class="text-slate-400 flex items-center gap-3">
+        <span id="footer-wire-info">已接導線：0 條</span>
+        <span class="hidden sm:inline text-slate-600">|</span>
+        <span class="hidden sm:inline">右鍵點擊導線可快速拆除・按 Esc 取消拉線</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Wire List Modal Drawer -->
+  <div id="wire-modal" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-lg max-h-[80vh] flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-slate-800">
+        <h3 class="text-sm font-bold text-slate-100">目前接線清單</h3>
+        <button id="btn-close-modal" type="button" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div id="wire-list-body" class="p-4 overflow-y-auto flex-1 space-y-2 text-xs"></div>
+      <div class="px-4 py-3 border-t border-slate-800 flex items-center justify-between bg-slate-950/60">
+        <span id="modal-wire-count" class="text-xs text-slate-400">共 0 條導線</span>
+        <button id="btn-close-modal-footer" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Account Login / Register Modal -->
+  <div id="auth-modal" class="fixed inset-0 z-50 hidden bg-black/65 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-slate-800">
+        <h3 class="text-sm font-bold text-slate-100">帳號登入與權限管理</h3>
+        <button id="btn-close-auth-modal" type="button" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <!-- Logged-in Account View -->
+      <div id="auth-logged-in-view" class="hidden p-4 space-y-4">
+        <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <span id="auth-user-email" class="text-sm font-bold text-slate-100 truncate"></span>
+              <span id="auth-role-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full"></span>
+            </div>
+            <p id="auth-role-desc" class="text-xs text-slate-400 mt-1"></p>
+          </div>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <button id="btn-auth-open-save" type="button" class="flex-1 px-3 py-2 rounded-lg bg-emerald-600/25 border border-emerald-500/50 text-emerald-200 hover:bg-emerald-600/40 text-xs font-semibold transition">前往管理電路庫</button>
+          <button id="btn-logout" type="button" class="px-4 py-2 rounded-lg bg-rose-600/20 border border-rose-500/40 text-rose-300 hover:bg-rose-600/35 text-xs font-semibold transition">登出帳號</button>
+        </div>
+      </div>
+
+      <!-- Logged-out Login/Register View -->
+      <div id="auth-logged-out-view" class="p-4 space-y-3.5">
+        <div class="grid grid-cols-2 gap-1 bg-slate-950 p-1 rounded-lg border border-slate-800">
+          <button id="tab-auth-login" type="button" class="py-1.5 text-xs font-semibold rounded-md bg-indigo-600 text-white transition">登入帳號</button>
+          <button id="tab-auth-register" type="button" class="py-1.5 text-xs font-semibold rounded-md text-slate-400 hover:text-white transition">註冊新帳號</button>
+        </div>
+
+        <form id="auth-form" class="space-y-3">
+          <div>
+            <label for="auth-email" class="block text-xs text-slate-300 mb-1">電子郵件 (Email)</label>
+            <input id="auth-email" type="email" required placeholder="name@example.com" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-indigo-500" />
+          </div>
+          <div>
+            <label for="auth-password" class="block text-xs text-slate-300 mb-1">密碼（至少 6 碼）</label>
+            <input id="auth-password" type="password" required minlength="6" placeholder="••••••" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-indigo-500" />
+          </div>
+          <button id="btn-auth-submit" type="submit" class="w-full py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition">登入</button>
+        </form>
+
+        <button id="btn-google-login" type="button" class="hidden w-full py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 text-xs font-semibold transition flex items-center justify-center gap-2">
+          <span>使用 Google 帳號登入</span>
+        </button>
+
+        <!-- Demo Quick-Switch Section (shown only when Firebase config is empty) -->
+        <div id="demo-quick-auth" class="pt-3 border-t border-slate-800 space-y-2">
+          <div class="text-[11px] text-amber-300 font-semibold flex items-center gap-1.5">
+            <span>⚡ 預覽體驗模式（尚未填入 Firebase 設定，可先一鍵測試權限）：</span>
+          </div>
+          <div class="grid grid-cols-1 gap-1.5">
+            <button id="btn-demo-admin" type="button" class="w-full text-left px-3 py-2 rounded-lg bg-amber-500/15 border border-amber-400/40 text-amber-200 hover:bg-amber-500/25 text-xs transition flex items-center justify-between">
+              <span><strong>👑 管理員帳號</strong> (admin@demo.local)</span>
+              <span class="text-[10px] text-amber-300">可發布公開範例</span>
+            </button>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button id="btn-demo-user-a" type="button" class="px-2.5 py-2 rounded-lg bg-slate-800 border border-slate-700 text-slate-200 hover:bg-slate-700 text-xs transition text-left">
+                <div class="font-semibold">👤 使用者 A</div>
+                <div class="text-[10px] text-slate-400">僅存個人電路</div>
+              </button>
+              <button id="btn-demo-user-b" type="button" class="px-2.5 py-2 rounded-lg bg-slate-800 border border-slate-700 text-slate-200 hover:bg-slate-700 text-xs transition text-left">
+                <div class="font-semibold">👤 使用者 B</div>
+                <div class="text-[10px] text-slate-400">測試帳號隔離</div>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Save & Manage Circuits Modal -->
+  <div id="save-modal" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-lg max-h-[85vh] flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-slate-800">
+        <div class="flex items-center gap-2">
+          <h3 class="text-sm font-bold text-slate-100">儲存與管理電路庫</h3>
+          <span id="save-modal-role-pill" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-400">未登入</span>
+        </div>
+        <button id="btn-close-save-modal" type="button" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <!-- Not Logged In Prompt -->
+      <div id="save-login-prompt" class="p-4 border-b border-slate-800 bg-indigo-950/30 flex items-center justify-between gap-3">
+        <div class="text-xs text-slate-300">
+          <div class="font-semibold text-indigo-200">請先登入帳號以儲存電路</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">一般帳號可存個人私人電路；管理員帳號可發布「公開範例電路」給所有人。</div>
+        </div>
+        <button id="btn-prompt-login" type="button" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shrink-0 transition">立即登入</button>
+      </div>
+
+      <!-- Logged In Save Form -->
+      <div id="save-form-section" class="hidden p-4 border-b border-slate-800 bg-slate-950/40 space-y-2.5">
+        <!-- Admin Scope Selector -->
+        <div id="admin-scope-selector" class="hidden flex items-center gap-2 text-xs">
+          <span class="text-slate-400 shrink-0">儲存位置：</span>
+          <label class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-amber-500/40 bg-amber-500/15 text-amber-200 cursor-pointer">
+            <input type="radio" name="save-scope" value="public" checked class="accent-amber-400" />
+            <span>👑 公開範例電路（所有人可見）</span>
+          </label>
+          <label class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-800 text-slate-300 cursor-pointer">
+            <input type="radio" name="save-scope" value="private" class="accent-sky-400" />
+            <span>🔒 我的私人電路</span>
+          </label>
+        </div>
+
+        <form id="save-circuit-form" class="flex items-center gap-2">
+          <input id="save-circuit-name" type="text" maxlength="40" placeholder="輸入電路名稱，例如：客廳四處控制電路" class="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-emerald-500" />
+          <button type="submit" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition shrink-0">儲存</button>
+        </form>
+        <p id="save-scope-hint" class="text-[11px] text-slate-500">同名電路將自動覆蓋更新。</p>
+      </div>
+
+      <!-- Tabs for Private vs Public Circuits -->
+      <div class="px-4 pt-3 flex items-center gap-2 border-b border-slate-800">
+        <button id="tab-list-private" type="button" class="pb-2 px-1 text-xs font-semibold border-b-2 border-sky-400 text-sky-300 transition">我的私人電路</button>
+        <button id="tab-list-public" type="button" class="pb-2 px-1 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition">公開範例電路（管理員發布）</button>
+      </div>
+
+      <div id="saved-circuits-list" class="p-4 overflow-y-auto flex-1 space-y-2 text-xs"></div>
+
+      <!-- Offline Export / Share Code Fallback -->
+      <div class="px-4 py-3 border-t border-slate-800 bg-slate-950/50 space-y-2">
+        <div class="text-[11px] font-semibold text-slate-400 flex items-center justify-between">
+          <span>離線備份 / 分享工具</span>
+          <span id="saved-circuits-count" class="font-normal">私人 0 組 ・ 公開 0 組</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btn-export-html" type="button" class="px-2.5 py-1.5 rounded-lg bg-indigo-600/20 border border-indigo-400/40 text-indigo-200 hover:bg-indigo-600/35 text-xs font-medium transition flex items-center justify-center gap-1.5">
+            <span>匯出分享用 HTML</span>
+          </button>
+          <button id="btn-copy-share-code" type="button" class="px-2.5 py-1.5 rounded-lg bg-sky-600/20 border border-sky-400/40 text-sky-200 hover:bg-sky-600/35 text-xs font-medium transition flex items-center justify-center gap-1.5">
+            <span>複製電路分享碼</span>
+          </button>
+        </div>
+        <form id="import-code-form" class="flex items-center gap-1.5">
+          <input id="import-share-code" type="text" placeholder="貼上電路分享碼匯入至目前帳號…" class="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-[11px] text-slate-200 placeholder-slate-500 focus:outline-none focus:border-sky-500 font-mono-num" />
+          <button type="submit" class="px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-100 text-[11px] font-medium transition shrink-0">匯入</button>
+        </form>
+        <div class="flex justify-end pt-0.5">
+          <button id="btn-close-save-modal-footer" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium">關閉</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-14 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    (() => {
+      // =========================================================================
+      // 0. Firebase 雲端設定區（部署上線時，將 Firebase 主控台取得的設定貼到這裡）
+      //    未填寫 apiKey 時，系統會自動啟用「預覽體驗模式」，讓你先完整測試帳號與權限！
+      // =========================================================================
+      const ADMIN_EMAIL = 'kof02221208@gmail.com'; // ← 部署時請改成你的管理員 Email
+
+      const FIREBASE_CONFIG = {
+        apiKey: "AIzaSyBnR92T3fZeLhHjSTGOhRoq4XahzCm17go",
+        authDomain: "wiring-sim.firebaseapp.com",
+        projectId: "wiring-sim",
+        storageBucket: "wiring-sim.firebasestorage.app",
+        messagingSenderId: "619863467850",
+        appId: "1:619863467850:web:af86ed27608fa65aa403b3"
+      };
+
+      const IS_FIREBASE_CONFIGURED = Boolean(FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.projectId);
+
+      // =========================================================================
+      // 1. Constants & Component Definitions
+      // =========================================================================
+      const WIRE_COLORS = [
+        { id: 'red',    name: '紅線 (火線)',   hex: '#ef4444' },
+        { id: 'white',  name: '白線 (中性線)', hex: '#e2e8f0' },
+        { id: 'yellow', name: '黃線 (聯絡線)', hex: '#eab308' },
+        { id: 'blue',   name: '藍線 (聯絡線)', hex: '#3b82f6' },
+        { id: 'green',  name: '綠線 (識別線)', hex: '#22c55e' },
+        { id: 'purple', name: '紫線 (控制線)', hex: '#a855f7' },
+      ];
+
+      const LAMPS = ['L1', 'L2', 'L3'];
+      const S3_LIST = ['S31', 'S32', 'S33', 'S34'];
+      const S4_LIST = ['S41', 'S42', 'S43', 'S44'];
+
+      const TERMINAL_LABELS = {
+        PWR_L: '電源 L (火線)',
+        PWR_N: '電源 N (中性線)',
+        J1: '中繼 J1',
+        J2: '中繼 J2',
+        J3: '中繼 J3',
+      };
+      LAMPS.forEach(l => {
+        TERMINAL_LABELS[`${l}_a`] = `${l} 端子 a`;
+        TERMINAL_LABELS[`${l}_b`] = `${l} 端子 b`;
+      });
+      S3_LIST.forEach(s => {
+        TERMINAL_LABELS[`${s}_0`] = `${s} 端子 0 (COM)`;
+        TERMINAL_LABELS[`${s}_1`] = `${s} 端子 1`;
+        TERMINAL_LABELS[`${s}_3`] = `${s} 端子 3`;
+      });
+      S4_LIST.forEach(s => {
+        TERMINAL_LABELS[`${s}_1`] = `${s} 端子 1`;
+        TERMINAL_LABELS[`${s}_2`] = `${s} 端子 2`;
+        TERMINAL_LABELS[`${s}_3`] = `${s} 端子 3`;
+        TERMINAL_LABELS[`${s}_4`] = `${s} 端子 4`;
+      });
+
+      const ALL_TERMINALS = Object.keys(TERMINAL_LABELS);
+
+      /*__EMBEDDED_CIRCUITS_START__*/
+      const EMBEDDED_CIRCUITS = [];
+      /*__EMBEDDED_CIRCUITS_END__*/
+
+      // =========================================================================
+      // 2. Application State
+      // =========================================================================
+      const state = {
+        breakerOn: true,
+        breakerTripped: false,
+        mode: 'wire',
+        selectedColor: WIRE_COLORS[0].hex,
+        showVoltage: true,
+        soundEnabled: true,
+        pendingTerminal: null,
+        wires: [],
+        nextWireId: 1,
+        // Cloud & Auth State
+        user: null, // { uid, email, isAdmin } | null
+        authMode: 'login', // 'login' | 'register'
+        saveModalTab: 'private', // 'private' | 'public'
+        publicPresets: [], // Shared presets created by Admin (everyone sees)
+        privateCircuits: [], // Personal circuits owned by current logged-in user
+        switches: {
+          S31: 0, S32: 0, S33: 0, S34: 0,
+          S41: 0, S42: 0, S43: 0, S44: 0,
+        },
+        sim: {
+          shortCircuit: false,
+          terminalVoltages: {},
+          lampStatus: {
+            L1: { vDrop: 0, ratio: 0 },
+            L2: { vDrop: 0, ratio: 0 },
+            L3: { vDrop: 0, ratio: 0 },
+          },
+          shortedTerminals: new Set(),
+        },
+      };
+
+      // =========================================================================
+      // 3. Dual-Mode Cloud Backend (Live Firebase OR Local Demo Auth/DB)
+      // =========================================================================
+      const DEMO_USERS_KEY = 'wiring_demo_users_v1';
+      const DEMO_SESSION_KEY = 'wiring_demo_session_v1';
+      const DEMO_PUBLIC_KEY = 'wiring_demo_public_presets_v1';
+      const DEMO_PRIVATE_PREFIX = 'wiring_demo_private_';
+
+      let fbAuth = null;
+      let fbDb = null;
+      let unsubscribePublic = null;
+      let unsubscribePrivate = null;
+
+      function loadExternalScript(src) {
+        return new Promise((resolve, reject) => {
+          const s = document.createElement('script');
+          s.src = src;
+          s.onload = resolve;
+          s.onerror = reject;
+          document.head.appendChild(s);
+        });
+      }
+
+      function safeReadJson(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : fallback;
+        } catch (e) {
+          return fallback;
+        }
+      }
+
+      function safeWriteJson(key, value) {
+        try {
+          localStorage.setItem(key, JSON.stringify(value));
+        } catch (e) {
+          // Ignore storage errors
+        }
+      }
+
+      function isAdminEmail(email) {
+        return typeof email === 'string' && email.trim().toLowerCase() === ADMIN_EMAIL.trim().toLowerCase();
+      }
+
+      async function initCloudBackend() {
+        const badge = document.getElementById('cloud-status-badge');
+        if (IS_FIREBASE_CONFIGURED) {
+          try {
+            badge.textContent = '連線雲端中…';
+            await loadExternalScript('https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js');
+            await loadExternalScript('https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js');
+            await loadExternalScript('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js');
+
+            if (!window.firebase.apps.length) {
+              window.firebase.initializeApp(FIREBASE_CONFIG);
+            }
+            fbAuth = window.firebase.auth();
+            fbDb = window.firebase.firestore();
+
+            badge.textContent = '☁️ 雲端同步已連線';
+            badge.className = 'text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300';
+            document.getElementById('demo-quick-auth').classList.add('hidden');
+            document.getElementById('btn-google-login').classList.remove('hidden');
+
+            // Subscribe to public_presets (everyone can read!)
+            unsubscribePublic = fbDb.collection('public_presets').orderBy('updatedAt', 'desc').onSnapshot(snap => {
+              state.publicPresets = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+              renderCircuitsDropdown();
+              if (!document.getElementById('save-modal').classList.contains('hidden')) renderSaveModalUI();
+            }, () => {
+              showToast('讀取公開範例失敗，請檢查 Firestore 規則', 'error');
+            });
+
+            // Listen to Auth state changes
+            fbAuth.onAuthStateChanged(user => {
+              if (unsubscribePrivate) { unsubscribePrivate(); unsubscribePrivate = null; }
+              if (user) {
+                state.user = { uid: user.uid, email: user.email || 'user', isAdmin: isAdminEmail(user.email) };
+                unsubscribePrivate = fbDb.collection('users').doc(user.uid).collection('circuits')
+                  .orderBy('updatedAt', 'desc')
+                  .onSnapshot(snap => {
+                    state.privateCircuits = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                    renderCircuitsDropdown();
+                    if (!document.getElementById('save-modal').classList.contains('hidden')) renderSaveModalUI();
+                  });
+              } else {
+                state.user = null;
+                state.privateCircuits = [];
+              }
+              updateAuthUI();
+              renderCircuitsDropdown();
+            });
+            return;
+          } catch (err) {
+            showToast('Firebase 連線失敗，已切換回本機預覽模式', 'warn');
+          }
+        }
+
+        // Demo Mode Initialization
+        badge.textContent = '預覽體驗模式';
+        const storedPublic = safeReadJson(DEMO_PUBLIC_KEY, []);
+        state.publicPresets = mergeCircuitsList(EMBEDDED_CIRCUITS, storedPublic);
+
+        const session = safeReadJson(DEMO_SESSION_KEY, null);
+        if (session && session.email) {
+          state.user = { uid: session.uid, email: session.email, isAdmin: isAdminEmail(session.email) };
+          state.privateCircuits = safeReadJson(DEMO_PRIVATE_PREFIX + state.user.uid, []);
+        }
+        updateAuthUI();
+        renderCircuitsDropdown();
+      }
+
+      async function backendLogin(email, password) {
+        const cleanEmail = email.trim().toLowerCase();
+        if (fbAuth) {
+          await fbAuth.signInWithEmailAndPassword(cleanEmail, password);
+          return;
+        }
+        // Demo Mode login
+        const users = safeReadJson(DEMO_USERS_KEY, {});
+        const existing = users[cleanEmail];
+        if (!existing) {
+          throw new Error('找不到此帳號，請先切換到「註冊新帳號」或使用下方快速體驗按鈕。');
+        }
+        if (existing.password !== password) {
+          throw new Error('密碼不正確，請重新輸入。');
+        }
+        demoSetSession(existing.uid, cleanEmail);
+      }
+
+      async function backendRegister(email, password) {
+        const cleanEmail = email.trim().toLowerCase();
+        if (fbAuth) {
+          await fbAuth.createUserWithEmailAndPassword(cleanEmail, password);
+          return;
+        }
+        // Demo Mode register
+        const users = safeReadJson(DEMO_USERS_KEY, {});
+        if (users[cleanEmail]) {
+          throw new Error('此 Email 已經註冊過了，請直接登入。');
+        }
+        const uid = 'demo_' + btoa(cleanEmail).replace(/[^a-zA-Z0-9]/g, '').slice(0, 16);
+        users[cleanEmail] = { uid, email: cleanEmail, password };
+        safeWriteJson(DEMO_USERS_KEY, users);
+        demoSetSession(uid, cleanEmail);
+      }
+
+      async function backendGoogleLogin() {
+        if (!fbAuth) return;
+        const provider = new window.firebase.auth.GoogleAuthProvider();
+        await fbAuth.signInWithPopup(provider);
+      }
+
+      async function backendLogout() {
+        if (fbAuth) {
+          await fbAuth.signOut();
+          return;
+        }
+        try { localStorage.removeItem(DEMO_SESSION_KEY); } catch (e) {}
+        state.user = null;
+        state.privateCircuits = [];
+        updateAuthUI();
+        renderCircuitsDropdown();
+      }
+
+      function demoSetSession(uid, email) {
+        const session = { uid, email };
+        safeWriteJson(DEMO_SESSION_KEY, session);
+        state.user = { uid, email, isAdmin: isAdminEmail(email) };
+        state.privateCircuits = safeReadJson(DEMO_PRIVATE_PREFIX + uid, []);
+        updateAuthUI();
+        renderCircuitsDropdown();
+      }
+
+      async function backendSaveCircuit(scope, circuitObj) {
+        if (!state.user) throw new Error('請先登入帳號');
+        if (scope === 'public' && !state.user.isAdmin) {
+          throw new Error('權限不足：只有管理員可以新增公開範例電路');
+        }
+
+        if (fbDb) {
+          const colRef = scope === 'public'
+            ? fbDb.collection('public_presets')
+            : fbDb.collection('users').doc(state.user.uid).collection('circuits');
+          const list = scope === 'public' ? state.publicPresets : state.privateCircuits;
+          const existing = list.find(c => c.name === circuitObj.name);
+          const payload = {
+            name: circuitObj.name,
+            wires: circuitObj.wires,
+            switches: circuitObj.switches,
+            savedAt: circuitObj.savedAt,
+            authorEmail: state.user.email,
+            updatedAt: Date.now(),
+          };
+          if (existing) {
+            await colRef.doc(existing.id).set(payload);
+            return 'updated';
+          } else {
+            await colRef.add(payload);
+            return 'created';
+          }
+        }
+
+        // Demo Mode Save
+        const list = scope === 'public' ? state.publicPresets : state.privateCircuits;
+        const idx = list.findIndex(c => c.name === circuitObj.name);
+        let status = 'created';
+        if (idx !== -1) {
+          list[idx] = { ...list[idx], ...circuitObj, authorEmail: state.user.email };
+          status = 'updated';
+        } else {
+          list.unshift({
+            id: `c_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            ...circuitObj,
+            authorEmail: state.user.email,
+          });
+        }
+        if (scope === 'public') {
+          safeWriteJson(DEMO_PUBLIC_KEY, state.publicPresets);
+        } else {
+          safeWriteJson(DEMO_PRIVATE_PREFIX + state.user.uid, state.privateCircuits);
+        }
+        renderCircuitsDropdown();
+        renderSaveModalUI();
+        return status;
+      }
+
+      async function backendDeleteCircuit(scope, id) {
+        if (!state.user) throw new Error('請先登入帳號');
+        if (scope === 'public' && !state.user.isAdmin) {
+          throw new Error('權限不足：只有管理員可以刪除公開範例電路');
+        }
+
+        if (fbDb) {
+          const colRef = scope === 'public'
+            ? fbDb.collection('public_presets')
+            : fbDb.collection('users').doc(state.user.uid).collection('circuits');
+          await colRef.doc(id).delete();
+          return;
+        }
+
+        // Demo Mode Delete
+        if (scope === 'public') {
+          state.publicPresets = state.publicPresets.filter(c => c.id !== id);
+          safeWriteJson(DEMO_PUBLIC_KEY, state.publicPresets);
+        } else {
+          state.privateCircuits = state.privateCircuits.filter(c => c.id !== id);
+          safeWriteJson(DEMO_PRIVATE_PREFIX + state.user.uid, state.privateCircuits);
+        }
+        renderCircuitsDropdown();
+        renderSaveModalUI();
+      }
+
+      // =========================================================================
+      // 4. Sound Synthesis & Toasts
+      // =========================================================================
+      let audioCtx = null;
+      function playSound(type) {
+        if (!state.soundEnabled) return;
+        try {
+          if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return;
+            audioCtx = new Ctx();
+          }
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+
+          if (type === 'switch') {
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(520, now);
+            osc.frequency.exponentialRampToValueAtTime(160, now + 0.045);
+            gain.gain.setValueAtTime(0.14, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+            osc.start(now);
+            osc.stop(now + 0.05);
+          } else if (type === 'wire') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(740, now);
+            osc.frequency.exponentialRampToValueAtTime(980, now + 0.06);
+            gain.gain.setValueAtTime(0.09, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+            osc.start(now);
+            osc.stop(now + 0.07);
+          } else if (type === 'cut') {
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(320, now);
+            osc.frequency.exponentialRampToValueAtTime(120, now + 0.06);
+            gain.gain.setValueAtTime(0.08, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+            osc.start(now);
+            osc.stop(now + 0.065);
+          } else if (type === 'trip') {
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(150, now);
+            osc.frequency.linearRampToValueAtTime(75, now + 0.28);
+            gain.gain.setValueAtTime(0.2, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+            osc.start(now);
+            osc.stop(now + 0.3);
+          }
+        } catch (e) {}
+      }
+
+      function showToast(msg, variant = 'info') {
+        const container = document.getElementById('toast-container');
+        const el = document.createElement('div');
+        const styles = {
+          info: 'bg-slate-800/95 border-slate-600 text-slate-100',
+          success: 'bg-emerald-900/95 border-emerald-500/60 text-emerald-100',
+          warn: 'bg-amber-900/95 border-amber-500/60 text-amber-100',
+          error: 'bg-rose-900/95 border-rose-500/70 text-rose-100',
+        };
+        el.className = `px-3.5 py-2 rounded-lg border text-xs font-medium shadow-xl transition-all duration-200 ${styles[variant] || styles.info}`;
+        el.textContent = msg;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transform = 'translateY(6px)';
+          setTimeout(() => el.remove(), 220);
+        }, 2500);
+      }
+
+      // =========================================================================
+      // 5. Render Static Component Cards
+      // =========================================================================
+      function buildColorPicker() {
+        const wrap = document.getElementById('color-picker');
+        WIRE_COLORS.forEach(c => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.dataset.color = c.hex;
+          btn.title = c.name;
+          btn.ariaLabel = c.name;
+          btn.className = 'w-5 h-5 rounded-full border-2 transition-transform hover:scale-110 focus:outline-none';
+          btn.style.backgroundColor = c.hex;
+          btn.addEventListener('click', () => {
+            state.selectedColor = c.hex;
+            setMode('wire');
+            updateColorPickerUI();
+          });
+          wrap.appendChild(btn);
+        });
+        updateColorPickerUI();
+      }
+
+      function updateColorPickerUI() {
+        document.querySelectorAll('#color-picker button').forEach(btn => {
+          const active = btn.dataset.color === state.selectedColor;
+          btn.style.borderColor = active ? '#ffffff' : 'rgba(148,163,184,0.35)';
+          btn.style.transform = active ? 'scale(1.18)' : 'scale(1)';
+          btn.style.boxShadow = active ? '0 0 0 2px rgba(56,189,248,0.65)' : 'none';
+        });
+      }
+
+      function buildLamps() {
+        const grid = document.getElementById('lamps-grid');
+        grid.innerHTML = '';
+        LAMPS.forEach(id => {
+          const card = document.createElement('div');
+          card.className = 'bg-slate-950/75 border border-slate-800 rounded-xl p-3 flex flex-col items-center justify-between gap-2';
+          card.innerHTML = `
+            <div class="w-full flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-100 font-mono-num">${id}</span>
+              <span id="lamp-volt-${id}" class="text-[10px] font-mono-num px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">0V</span>
+            </div>
+            <div class="relative my-1 flex items-center justify-center">
+              <div id="lamp-halo-${id}" class="absolute w-16 h-16 rounded-full pointer-events-none transition-opacity duration-200 opacity-0" style="background: radial-gradient(circle, rgba(253,224,71,0.55) 0%, rgba(251,191,36,0.18) 50%, transparent 72%);"></div>
+              <svg id="lamp-svg-${id}" class="lamp-bulb w-12 h-14 relative z-10" viewBox="0 0 48 58" fill="none">
+                <path id="lamp-glass-${id}" d="M24 4C14.6 4 7 11.6 7 21c0 6.1 3.2 11.4 8 14.4V40c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-4.6c4.8-3 8-8.3 8-14.4 0-9.4-7.6-17-17-17z" fill="#1e293b" stroke="#64748b" stroke-width="2"/>
+                <path id="lamp-filament-${id}" d="M19 36v-9l2.5-3 2.5 3 2.5-3 2.5 3v9" stroke="#475569" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                <rect x="16" y="42" width="16" height="4" rx="1" fill="#94a3b8"/>
+                <rect x="17.5" y="46" width="13" height="3.5" rx="1" fill="#64748b"/>
+                <path d="M19.5 49.5h9l-1.5 3.5h-6l-1.5-3.5z" fill="#475569"/>
+              </svg>
+            </div>
+            <div class="w-full flex items-center justify-around pt-1 border-t border-slate-800/80">
+              <div class="flex flex-col items-center gap-1">
+                <button type="button" class="terminal-btn" data-terminal="${id}_a" title="${id} 端子 a"></button>
+                <span class="text-[10px] text-slate-400 font-mono-num">a</span>
+              </div>
+              <div class="flex flex-col items-center gap-1">
+                <button type="button" class="terminal-btn" data-terminal="${id}_b" title="${id} 端子 b"></button>
+                <span class="text-[10px] text-slate-400 font-mono-num">b</span>
+              </div>
+            </div>
+          `;
+          grid.appendChild(card);
+        });
+      }
+
+      function buildS3Switches() {
+        const grid = document.getElementById('s3-grid');
+        grid.innerHTML = '';
+        S3_LIST.forEach(id => {
+          const card = document.createElement('div');
+          card.className = 'bg-slate-900/90 border border-slate-700/90 rounded-xl p-3.5 shadow-md flex flex-col gap-3';
+          card.innerHTML = `
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="text-sm font-bold text-indigo-300 font-mono-num">${id}</span>
+                <span class="text-[11px] text-slate-400">三路開關</span>
+              </div>
+              <button type="button" data-switch="${id}" class="rocker-btn px-2.5 py-1 rounded-md text-xs font-semibold border bg-slate-800 border-indigo-500/40 text-indigo-200 hover:bg-indigo-600/30 transition">
+                切換 (<span id="sw-state-txt-${id}" class="font-mono-num">0-1</span>)
+              </button>
+            </div>
+            <div class="bg-slate-950/80 border border-slate-800 rounded-lg p-2.5 flex items-center justify-between gap-2">
+              <div class="flex flex-col items-center gap-1">
+                <span class="text-[10px] font-bold text-amber-300 font-mono-num">0</span>
+                <button type="button" class="terminal-btn" data-terminal="${id}_0" title="${id} 共同點 0 (COM)"></button>
+                <span class="text-[9px] text-slate-500">COM</span>
+              </div>
+              <button type="button" data-switch="${id}" class="flex-1 h-20 rounded-md hover:bg-slate-800/50 transition flex items-center justify-center focus:outline-none" title="點擊切換 ${id}">
+                <svg class="w-full h-full max-w-[110px]" viewBox="0 0 100 72">
+                  <circle cx="14" cy="36" r="4" fill="#fbbf24"/>
+                  <circle cx="86" cy="18" r="4" fill="#94a3b8"/>
+                  <circle cx="86" cy="54" r="4" fill="#94a3b8"/>
+                  <line id="s3-ghost-${id}" x1="14" y1="36" x2="86" y2="54" stroke="#334155" stroke-width="2" stroke-dasharray="3 3"/>
+                  <line id="s3-blade-${id}" x1="14" y1="36" x2="86" y2="18" stroke="#38bdf8" stroke-width="3.5" stroke-linecap="round"/>
+                </svg>
+              </button>
+              <div class="flex flex-col items-center justify-between gap-3">
+                <div class="flex items-center gap-1.5">
+                  <button type="button" class="terminal-btn" data-terminal="${id}_1" title="${id} 接點 1"></button>
+                  <span class="text-[11px] font-bold text-slate-300 font-mono-num w-3">1</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" class="terminal-btn" data-terminal="${id}_3" title="${id} 接點 3"></button>
+                  <span class="text-[11px] font-bold text-slate-300 font-mono-num w-3">3</span>
+                </div>
+              </div>
+            </div>
+          `;
+          grid.appendChild(card);
+        });
+      }
+
+      function buildS4Switches() {
+        const grid = document.getElementById('s4-grid');
+        grid.innerHTML = '';
+        S4_LIST.forEach(id => {
+          const card = document.createElement('div');
+          card.className = 'bg-slate-900/90 border border-slate-700/90 rounded-xl p-3.5 shadow-md flex flex-col gap-3';
+          card.innerHTML = `
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="text-sm font-bold text-teal-300 font-mono-num">${id}</span>
+                <span class="text-[11px] text-slate-400">四路開關</span>
+              </div>
+              <button type="button" data-switch="${id}" class="rocker-btn px-2.5 py-1 rounded-md text-xs font-semibold border bg-slate-800 border-teal-500/40 text-teal-200 hover:bg-teal-600/30 transition">
+                切換 (<span id="sw-state-txt-${id}" class="font-mono-num">平行</span>)
+              </button>
+            </div>
+            <div class="bg-slate-950/80 border border-slate-800 rounded-lg p-2.5 flex items-center justify-between gap-2">
+              <div class="flex flex-col items-center justify-between gap-3">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[11px] font-bold text-slate-300 font-mono-num w-3 text-right">1</span>
+                  <button type="button" class="terminal-btn" data-terminal="${id}_1" title="${id} 接點 1"></button>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[11px] font-bold text-slate-300 font-mono-num w-3 text-right">3</span>
+                  <button type="button" class="terminal-btn" data-terminal="${id}_3" title="${id} 接點 3"></button>
+                </div>
+              </div>
+              <button type="button" data-switch="${id}" class="flex-1 h-20 rounded-md hover:bg-slate-800/50 transition flex items-center justify-center focus:outline-none" title="點擊切換 ${id}">
+                <svg class="w-full h-full max-w-[100px]" viewBox="0 0 100 72">
+                  <circle cx="12" cy="18" r="3.5" fill="#94a3b8"/>
+                  <circle cx="12" cy="54" r="3.5" fill="#94a3b8"/>
+                  <circle cx="88" cy="18" r="3.5" fill="#94a3b8"/>
+                  <circle cx="88" cy="54" r="3.5" fill="#94a3b8"/>
+                  <g id="s4-straight-${id}">
+                    <line x1="12" y1="18" x2="88" y2="18" stroke="#2dd4bf" stroke-width="3.2" stroke-linecap="round"/>
+                    <line x1="12" y1="54" x2="88" y2="54" stroke="#2dd4bf" stroke-width="3.2" stroke-linecap="round"/>
+                  </g>
+                  <g id="s4-cross-${id}" opacity="0.18">
+                    <line x1="12" y1="18" x2="88" y2="54" stroke="#f59e0b" stroke-width="3.2" stroke-linecap="round"/>
+                    <line x1="12" y1="54" x2="88" y2="18" stroke="#f59e0b" stroke-width="3.2" stroke-linecap="round"/>
+                  </g>
+                </svg>
+              </button>
+              <div class="flex flex-col items-center justify-between gap-3">
+                <div class="flex items-center gap-1.5">
+                  <button type="button" class="terminal-btn" data-terminal="${id}_2" title="${id} 接點 2"></button>
+                  <span class="text-[11px] font-bold text-slate-300 font-mono-num w-3">2</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" class="terminal-btn" data-terminal="${id}_4" title="${id} 接點 4"></button>
+                  <span class="text-[11px] font-bold text-slate-300 font-mono-num w-3">4</span>
+                </div>
+              </div>
+            </div>
+          `;
+          grid.appendChild(card);
+        });
+      }
+
+      // =========================================================================
+      // 6. Electrical Circuit Solver (DSU + Nodal Analysis)
+      // =========================================================================
+      function solveCircuit() {
+        const parent = {};
+        ALL_TERMINALS.forEach(t => { parent[t] = t; });
+        function find(x) {
+          while (parent[x] !== x) {
+            parent[x] = parent[parent[x]];
+            x = parent[x];
+          }
+          return x;
+        }
+        function union(a, b) {
+          const ra = find(a);
+          const rb = find(b);
+          if (ra !== rb) parent[ra] = rb;
+        }
+
+        state.wires.forEach(w => union(w.from, w.to));
+        S3_LIST.forEach(id => {
+          if (state.switches[id] === 0) union(`${id}_0`, `${id}_1`);
+          else union(`${id}_0`, `${id}_3`);
+        });
+        S4_LIST.forEach(id => {
+          if (state.switches[id] === 0) {
+            union(`${id}_1`, `${id}_2`);
+            union(`${id}_3`, `${id}_4`);
+          } else {
+            union(`${id}_1`, `${id}_4`);
+            union(`${id}_3`, `${id}_2`);
+          }
+        });
+
+        const netL = find('PWR_L');
+        const netN = find('PWR_N');
+
+        state.sim.shortCircuit = false;
+        state.sim.shortedTerminals = new Set();
+        state.sim.terminalVoltages = {};
+        ALL_TERMINALS.forEach(t => { state.sim.terminalVoltages[t] = null; });
+        LAMPS.forEach(l => { state.sim.lampStatus[l] = { vDrop: 0, ratio: 0 }; });
+
+        if (!state.breakerOn || state.breakerTripped) return;
+
+        if (netL === netN) {
+          state.sim.shortCircuit = true;
+          state.breakerTripped = true;
+          state.breakerOn = false;
+          ALL_TERMINALS.forEach(t => {
+            if (find(t) === netL) state.sim.shortedTerminals.add(t);
+          });
+          playSound('trip');
+          showToast('短路跳脫！L 火線與 N 中性線直接導通', 'error');
+          return;
+        }
+
+        const netSet = new Set(ALL_TERMINALS.map(find));
+        const adj = {};
+        netSet.forEach(n => { adj[n] = []; });
+        LAMPS.forEach(l => {
+          const na = find(`${l}_a`);
+          const nb = find(`${l}_b`);
+          if (na !== nb) {
+            adj[na].push(nb);
+            adj[nb].push(na);
+          }
+        });
+
+        const visited = new Set();
+        const netVoltage = {};
+        netSet.forEach(n => { netVoltage[n] = null; });
+
+        netSet.forEach(startNet => {
+          if (visited.has(startNet)) return;
+          const comp = [];
+          const queue = [startNet];
+          visited.add(startNet);
+          while (queue.length > 0) {
+            const cur = queue.shift();
+            comp.push(cur);
+            adj[cur].forEach(nxt => {
+              if (!visited.has(nxt)) {
+                visited.add(nxt);
+                queue.push(nxt);
+              }
+            });
+          }
+          const hasL = comp.includes(netL);
+          const hasN = comp.includes(netN);
+          if (!hasL && !hasN) {
+            comp.forEach(n => { netVoltage[n] = null; });
+          } else if (hasL && !hasN) {
+            comp.forEach(n => { netVoltage[n] = 110; });
+          } else if (!hasL && hasN) {
+            comp.forEach(n => { netVoltage[n] = 0; });
+          } else {
+            netVoltage[netL] = 110;
+            netVoltage[netN] = 0;
+            const unknowns = comp.filter(n => n !== netL && n !== netN);
+            const k = unknowns.length;
+            if (k > 0) {
+              const idxMap = {};
+              unknowns.forEach((n, i) => { idxMap[n] = i; });
+              const A = Array.from({ length: k }, () => Array(k).fill(0));
+              const b = Array(k).fill(0);
+              LAMPS.forEach(l => {
+                const na = find(`${l}_a`);
+                const nb = find(`${l}_b`);
+                if (na === nb || !comp.includes(na)) return;
+                const ia = idxMap[na];
+                const ib = idxMap[nb];
+                if (ia !== undefined) {
+                  A[ia][ia] += 1;
+                  if (ib !== undefined) A[ia][ib] -= 1;
+                  else if (nb === netL) b[ia] += 110;
+                }
+                if (ib !== undefined) {
+                  A[ib][ib] += 1;
+                  if (ia !== undefined) A[ib][ia] -= 1;
+                  else if (na === netL) b[ib] += 110;
+                }
+              });
+              const sol = gaussianElimination(A, b);
+              unknowns.forEach((n, i) => { netVoltage[n] = sol[i]; });
+            }
+          }
+        });
+
+        ALL_TERMINALS.forEach(t => {
+          state.sim.terminalVoltages[t] = netVoltage[find(t)];
+        });
+
+        LAMPS.forEach(l => {
+          const va = state.sim.terminalVoltages[`${l}_a`];
+          const vb = state.sim.terminalVoltages[`${l}_b`];
+          if (va !== null && vb !== null) {
+            const vDrop = Math.abs(va - vb);
+            state.sim.lampStatus[l] = {
+              vDrop: Math.round(vDrop),
+              ratio: Math.min(1, vDrop / 110),
+            };
+          } else {
+            state.sim.lampStatus[l] = { vDrop: 0, ratio: 0 };
+          }
+        });
+      }
+
+      function gaussianElimination(A, b) {
+        const n = b.length;
+        const M = A.map((row, i) => [...row, b[i]]);
+        for (let col = 0; col < n; col++) {
+          let pivot = col;
+          for (let r = col + 1; r < n; r++) {
+            if (Math.abs(M[r][col]) > Math.abs(M[pivot][col])) pivot = r;
+          }
+          [M[col], M[pivot]] = [M[pivot], M[col]];
+          const div = M[col][col];
+          if (Math.abs(div) < 1e-9) continue;
+          for (let j = col; j <= n; j++) M[col][j] /= div;
+          for (let r = 0; r < n; r++) {
+            if (r !== col) {
+              const factor = M[r][col];
+              for (let j = col; j <= n; j++) M[r][j] -= factor * M[col][j];
+            }
+          }
+        }
+        return M.map(row => row[n]);
+      }
+
+      // =========================================================================
+      // 7. Wire Rendering & Main UI Sync
+      // =========================================================================
+      function getTerminalCenter(termId) {
+        const board = document.getElementById('board-container');
+        const btn = board.querySelector(`[data-terminal="${termId}"]`);
+        if (!btn) return { x: 0, y: 0 };
+        const bRect = board.getBoundingClientRect();
+        const tRect = btn.getBoundingClientRect();
+        return {
+          x: tRect.left - bRect.left + tRect.width / 2,
+          y: tRect.top - bRect.top + tRect.height / 2,
+        };
+      }
+
+      function computeWirePath(p1, p2, indexOffset) {
+        const dx = p2.x - p1.x;
+        const dy = p2.y - p1.y;
+        const dist = Math.hypot(dx, dy);
+        const sag = Math.min(70, Math.max(24, dist * 0.22)) + (indexOffset * 16);
+        if (Math.abs(dx) < 35 && Math.abs(dy) > 30) {
+          const side = (indexOffset % 2 === 0 ? 1 : -1) * (28 + Math.abs(indexOffset) * 10);
+          return `M ${p1.x} ${p1.y} C ${p1.x + side} ${p1.y + dy * 0.33}, ${p2.x + side} ${p2.y - dy * 0.33}, ${p2.x} ${p2.y}`;
+        }
+        return `M ${p1.x} ${p1.y} C ${p1.x + dx * 0.25} ${p1.y + sag}, ${p2.x - dx * 0.25} ${p2.y + sag}, ${p2.x} ${p2.y}`;
+      }
+
+      function renderWires() {
+        const layer = document.getElementById('wires-layer');
+        layer.innerHTML = '';
+        const pairCount = {};
+
+        state.wires.forEach(w => {
+          const key = [w.from, w.to].sort().join('--');
+          const idx = pairCount[key] || 0;
+          pairCount[key] = idx + 1;
+
+          const p1 = getTerminalCenter(w.from);
+          const p2 = getTerminalCenter(w.to);
+          const d = computeWirePath(p1, p2, idx);
+
+          const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+          g.setAttribute('class', 'wire-group');
+          g.dataset.wireId = String(w.id);
+
+          const hit = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          hit.setAttribute('d', d);
+          hit.setAttribute('fill', 'none');
+          hit.setAttribute('stroke', 'transparent');
+          hit.setAttribute('stroke-width', '16');
+          hit.setAttribute('class', 'wire-hit');
+
+          const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          path.setAttribute('d', d);
+          path.setAttribute('fill', 'none');
+          path.setAttribute('stroke', w.color);
+          path.setAttribute('stroke-width', '4');
+          path.setAttribute('stroke-linecap', 'round');
+          path.setAttribute('filter', 'url(#wire-shadow)');
+          path.setAttribute('class', 'wire-path');
+          g.appendChild(path);
+
+          if (state.showVoltage && (state.breakerOn || state.sim.shortCircuit)) {
+            const v = state.sim.terminalVoltages[w.from];
+            const isShorted = state.sim.shortedTerminals.has(w.from);
+            if (isShorted) {
+              const overlay = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+              overlay.setAttribute('d', d);
+              overlay.setAttribute('fill', 'none');
+              overlay.setAttribute('stroke', '#fda4af');
+              overlay.setAttribute('stroke-width', '2.5');
+              overlay.setAttribute('class', 'wire-energized-dash pointer-events-none');
+              g.appendChild(overlay);
+            } else if (v !== null && v > 1) {
+              const overlay = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+              overlay.setAttribute('d', d);
+              overlay.setAttribute('fill', 'none');
+              overlay.setAttribute('stroke', v >= 100 ? '#fef08a' : '#fde68a');
+              overlay.setAttribute('stroke-width', '2');
+              overlay.setAttribute('stroke-opacity', '0.9');
+              overlay.setAttribute('class', 'wire-energized-dash pointer-events-none');
+              g.appendChild(overlay);
+            }
+          }
+
+          g.appendChild(hit);
+          const title = document.createElementNS('http://www.w3.org/2000/svg', 'title');
+          title.textContent = `${TERMINAL_LABELS[w.from]} ↔ ${TERMINAL_LABELS[w.to]}（點擊或按右鍵刪除）`;
+          g.appendChild(title);
+
+          hit.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (state.pendingTerminal) return;
+            deleteWire(w.id);
+          });
+          hit.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            deleteWire(w.id);
+          });
+
+          layer.appendChild(g);
+        });
+      }
+
+      function updateAllUI() {
+        solveCircuit();
+
+        const nfbBtn = document.getElementById('btn-nfb');
+        const nfbLed = document.getElementById('nfb-led');
+        const nfbLabel = document.getElementById('nfb-label');
+        const shortAlert = document.getElementById('short-alert');
+
+        if (state.breakerTripped) {
+          nfbBtn.className = 'rocker-btn flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-bold shadow-inner transition bg-rose-600/30 border-rose-400 text-rose-200 animate-pulse';
+          nfbLed.className = 'w-2.5 h-2.5 rounded-full bg-rose-500 shadow-[0_0_10px_#f43f5e]';
+          nfbLabel.textContent = 'NFB 短路跳脫 (點擊復歸)';
+          shortAlert.classList.remove('hidden');
+        } else if (state.breakerOn) {
+          nfbBtn.className = 'rocker-btn flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-bold shadow-inner transition bg-emerald-600/25 border-emerald-400/60 text-emerald-300';
+          nfbLed.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]';
+          nfbLabel.textContent = 'NFB 送電 ON';
+          shortAlert.classList.add('hidden');
+        } else {
+          nfbBtn.className = 'rocker-btn flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-bold shadow-inner transition bg-slate-800 border-slate-600 text-slate-400';
+          nfbLed.className = 'w-2.5 h-2.5 rounded-full bg-slate-500';
+          nfbLabel.textContent = 'NFB 斷電 OFF';
+          shortAlert.classList.add('hidden');
+        }
+
+        S3_LIST.forEach(id => {
+          const st = state.switches[id];
+          const txt = document.getElementById(`sw-state-txt-${id}`);
+          const blade = document.getElementById(`s3-blade-${id}`);
+          const ghost = document.getElementById(`s3-ghost-${id}`);
+          if (txt) txt.textContent = st === 0 ? '0-1' : '0-3';
+          if (blade && ghost) {
+            blade.setAttribute('y2', st === 0 ? '18' : '54');
+            ghost.setAttribute('y2', st === 0 ? '54' : '18');
+            const v0 = state.sim.terminalVoltages[`${id}_0`];
+            blade.setAttribute('stroke', (state.showVoltage && v0 !== null && v0 > 1) ? '#ef4444' : '#38bdf8');
+          }
+        });
+
+        S4_LIST.forEach(id => {
+          const st = state.switches[id];
+          const txt = document.getElementById(`sw-state-txt-${id}`);
+          const straightG = document.getElementById(`s4-straight-${id}`);
+          const crossG = document.getElementById(`s4-cross-${id}`);
+          if (txt) txt.textContent = st === 0 ? '平行' : '交叉';
+          if (straightG && crossG) {
+            straightG.setAttribute('opacity', st === 0 ? '1' : '0.16');
+            crossG.setAttribute('opacity', st === 1 ? '1' : '0.16');
+          }
+        });
+
+        const footerPills = [];
+        LAMPS.forEach(id => {
+          const info = state.sim.lampStatus[id];
+          const voltEl = document.getElementById(`lamp-volt-${id}`);
+          const haloEl = document.getElementById(`lamp-halo-${id}`);
+          const glassEl = document.getElementById(`lamp-glass-${id}`);
+          const filEl = document.getElementById(`lamp-filament-${id}`);
+          const svgEl = document.getElementById(`lamp-svg-${id}`);
+
+          if (info.ratio > 0.05) {
+            const isFull = info.ratio >= 0.85;
+            voltEl.textContent = `${info.vDrop}V`;
+            voltEl.className = isFull
+              ? 'text-[10px] font-mono-num px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-300 font-bold'
+              : 'text-[10px] font-mono-num px-1.5 py-0.5 rounded bg-amber-900/40 text-amber-400';
+            haloEl.style.opacity = String(Math.min(1, info.ratio * 1.1));
+            glassEl.setAttribute('fill', isFull ? '#fef08a' : '#ca8a04');
+            glassEl.setAttribute('stroke', isFull ? '#facc15' : '#eab308');
+            filEl.setAttribute('stroke', '#ffffff');
+            svgEl.style.filter = isFull
+              ? 'drop-shadow(0 0 12px rgba(250, 204, 21, 0.85))'
+              : 'drop-shadow(0 0 6px rgba(234, 179, 8, 0.55))';
+
+            footerPills.push(`
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-200 font-medium">
+                <span class="w-2 h-2 rounded-full bg-amber-300 shadow-[0_0_6px_#fde047]"></span>
+                <span class="font-mono-num">${id}</span> ${isFull ? '亮' : '微亮'} (${info.vDrop}V)
+              </span>
+            `);
+          } else {
+            voltEl.textContent = '0V';
+            voltEl.className = 'text-[10px] font-mono-num px-1.5 py-0.5 rounded bg-slate-800 text-slate-400';
+            haloEl.style.opacity = '0';
+            glassEl.setAttribute('fill', '#1e293b');
+            glassEl.setAttribute('stroke', '#64748b');
+            filEl.setAttribute('stroke', '#475569');
+            svgEl.style.filter = 'none';
+
+            footerPills.push(`
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-slate-400">
+                <span class="w-2 h-2 rounded-full bg-slate-600"></span>
+                <span class="font-mono-num">${id}</span> 滅
+              </span>
+            `);
+          }
+        });
+        document.getElementById('footer-lamp-status').innerHTML = footerPills.join('');
+
+        document.querySelectorAll('.terminal-btn').forEach(btn => {
+          const tId = btn.dataset.terminal;
+          btn.classList.remove('is-selected', 'volt-live', 'volt-neutral', 'volt-mid', 'volt-short');
+          if (state.pendingTerminal === tId) btn.classList.add('is-selected');
+          if (state.showVoltage) {
+            if (state.sim.shortedTerminals.has(tId)) btn.classList.add('volt-short');
+            else {
+              const v = state.sim.terminalVoltages[tId];
+              if (v !== null) {
+                if (v >= 100) btn.classList.add('volt-live');
+                else if (v <= 1) btn.classList.add('volt-neutral');
+                else btn.classList.add('volt-mid');
+              }
+            }
+          }
+        });
+
+        const count = state.wires.length;
+        document.getElementById('wire-count-badge').textContent = String(count);
+        document.getElementById('footer-wire-info').textContent = `已接導線：${count} 條`;
+        document.getElementById('btn-undo').disabled = count === 0;
+
+        renderWires();
+        if (!document.getElementById('wire-modal').classList.contains('hidden')) renderWireListModal();
+      }
+
+      // =========================================================================
+      // 8. Auth, Dropdown & Save Modal UI
+      // =========================================================================
+      function updateAuthUI() {
+        const btn = document.getElementById('btn-account');
+        const label = document.getElementById('account-btn-label');
+        if (state.user) {
+          if (state.user.isAdmin) {
+            btn.className = 'px-2.5 py-1.5 text-xs font-bold rounded-lg bg-amber-500/20 border border-amber-400/60 text-amber-200 hover:bg-amber-500/35 transition flex items-center gap-1.5 shrink-0';
+            label.textContent = '👑 管理員';
+          } else {
+            btn.className = 'px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-sky-600/25 border border-sky-400/50 text-sky-200 hover:bg-sky-600/40 transition flex items-center gap-1.5 shrink-0';
+            label.textContent = state.user.email.split('@')[0];
+          }
+        } else {
+          btn.className = 'px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600/25 border border-indigo-400/50 text-indigo-200 hover:bg-indigo-600/40 transition flex items-center gap-1.5 shrink-0';
+          label.textContent = '登入 / 註冊';
+        }
+
+        // Sync Auth modal views if open
+        const loggedInView = document.getElementById('auth-logged-in-view');
+        const loggedOutView = document.getElementById('auth-logged-out-view');
+        if (state.user) {
+          loggedInView.classList.remove('hidden');
+          loggedOutView.classList.add('hidden');
+          document.getElementById('auth-user-email').textContent = state.user.email;
+          const badge = document.getElementById('auth-role-badge');
+          const desc = document.getElementById('auth-role-desc');
+          if (state.user.isAdmin) {
+            badge.textContent = '👑 最高管理員';
+            badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/25 border border-amber-400/50 text-amber-200 shrink-0';
+            desc.textContent = '你擁有最高權限：可新增／刪除「公開範例電路（所有人可見）」，也可儲存自己的私人電路。';
+          } else {
+            badge.textContent = '👤 一般會員';
+            badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-200 shrink-0';
+            desc.textContent = '你可以瀏覽所有人可見的公開範例，並儲存「僅自己帳號可見」的私人電路。';
+          }
+        } else {
+          loggedInView.classList.add('hidden');
+          loggedOutView.classList.remove('hidden');
+        }
+
+        if (!document.getElementById('save-modal').classList.contains('hidden')) {
+          renderSaveModalUI();
+        }
+      }
+
+      function renderCircuitsDropdown() {
+        const pubGroup = document.getElementById('public-presets-optgroup');
+        const privGroup = document.getElementById('saved-circuits-optgroup');
+        if (pubGroup) {
+          pubGroup.innerHTML = '';
+          if (state.publicPresets.length === 0) {
+            const opt = document.createElement('option');
+            opt.value = '';
+            opt.disabled = true;
+            opt.textContent = '（尚無管理員新增的公開範例）';
+            pubGroup.appendChild(opt);
+          } else {
+            state.publicPresets.forEach(c => {
+              const opt = document.createElement('option');
+              opt.value = `public:${c.id}`;
+              opt.textContent = `⭐ ${c.name}（${c.wires.length} 條線）`;
+              pubGroup.appendChild(opt);
+            });
+          }
+        }
+
+        if (privGroup) {
+          privGroup.innerHTML = '';
+          if (!state.user) {
+            const opt = document.createElement('option');
+            opt.value = '';
+            opt.disabled = true;
+            opt.textContent = '（請先登入以查看個人電路）';
+            privGroup.appendChild(opt);
+          } else if (state.privateCircuits.length === 0) {
+            const opt = document.createElement('option');
+            opt.value = '';
+            opt.disabled = true;
+            opt.textContent = '（尚無已儲存的私人電路）';
+            privGroup.appendChild(opt);
+          } else {
+            state.privateCircuits.forEach(c => {
+              const opt = document.createElement('option');
+              opt.value = `private:${c.id}`;
+              opt.textContent = `🔒 ${c.name}（${c.wires.length} 條線）`;
+              privGroup.appendChild(opt);
+            });
+          }
+        }
+      }
+
+      function renderSaveModalUI() {
+        const rolePill = document.getElementById('save-modal-role-pill');
+        const loginPrompt = document.getElementById('save-login-prompt');
+        const formSection = document.getElementById('save-form-section');
+        const adminScope = document.getElementById('admin-scope-selector');
+        const scopeHint = document.getElementById('save-scope-hint');
+
+        if (state.user) {
+          loginPrompt.classList.add('hidden');
+          formSection.classList.remove('hidden');
+          if (state.user.isAdmin) {
+            rolePill.textContent = '👑 管理員';
+            rolePill.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/25 text-amber-200 border border-amber-400/40';
+            adminScope.classList.remove('hidden');
+            scopeHint.textContent = '管理員可自由選擇將電路發布至「公開範例（所有人可見）」或僅存為私人電路。';
+          } else {
+            rolePill.textContent = `👤 ${state.user.email}`;
+            rolePill.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-200 border border-sky-400/40';
+            adminScope.classList.add('hidden');
+            scopeHint.textContent = '此電路將加密隔離儲存於你的個人帳號中，其他使用者無法看到。';
+          }
+        } else {
+          loginPrompt.classList.remove('hidden');
+          formSection.classList.add('hidden');
+          rolePill.textContent = '未登入';
+          rolePill.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-400';
+        }
+
+        // Tabs styling
+        const tabPriv = document.getElementById('tab-list-private');
+        const tabPub = document.getElementById('tab-list-public');
+        if (state.saveModalTab === 'private') {
+          tabPriv.className = 'pb-2 px-1 text-xs font-semibold border-b-2 border-sky-400 text-sky-300 transition';
+          tabPub.className = 'pb-2 px-1 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition';
+        } else {
+          tabPub.className = 'pb-2 px-1 text-xs font-semibold border-b-2 border-amber-400 text-amber-300 transition';
+          tabPriv.className = 'pb-2 px-1 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition';
+        }
+
+        document.getElementById('saved-circuits-count').textContent = `私人 ${state.privateCircuits.length} 組 ・ 公開 ${state.publicPresets.length} 組`;
+
+        const listEl = document.getElementById('saved-circuits-list');
+        const isPub = state.saveModalTab === 'public';
+        const items = isPub ? state.publicPresets : state.privateCircuits;
+
+        if (!isPub && !state.user) {
+          listEl.innerHTML = '<div class="text-center text-slate-500 py-6">請先登入帳號，即可檢視與管理你專屬的私人電路。</div>';
+          return;
+        }
+        if (items.length === 0) {
+          listEl.innerHTML = isPub
+            ? '<div class="text-center text-slate-500 py-6">目前尚無管理員發布的公開範例電路。</div>'
+            : '<div class="text-center text-slate-500 py-6">你尚未儲存任何私人電路，在上方輸入名稱即可儲存！</div>';
+          return;
+        }
+
+        listEl.innerHTML = '';
+        items.forEach(c => {
+          const canDelete = isPub ? Boolean(state.user && state.user.isAdmin) : Boolean(state.user);
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between gap-2 bg-slate-800/75 border border-slate-700/70 rounded-lg px-3 py-2';
+          const safeName = (c.name || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+          row.innerHTML = `
+            <div class="min-w-0">
+              <div class="text-slate-100 font-semibold truncate">${isPub ? '⭐ ' : '🔒 '}${safeName}</div>
+              <div class="text-[11px] text-slate-400">${(c.wires || []).length} 條導線 ・ ${c.savedAt || ''}</div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" data-action="load" class="px-2 py-1 rounded bg-sky-600/25 border border-sky-500/40 text-sky-300 hover:bg-sky-600/40 text-[11px] font-medium transition">載入</button>
+              ${canDelete ? '<button type="button" data-action="delete" class="px-2 py-1 rounded bg-rose-600/20 border border-rose-500/40 text-rose-300 hover:bg-rose-600/40 text-[11px] font-medium transition">刪除</button>' : ''}
+            </div>
+          `;
+          row.querySelector('[data-action="load"]').addEventListener('click', () => {
+            loadPreset(`${isPub ? 'public' : 'private'}:${c.id}`);
+            document.getElementById('save-modal').classList.add('hidden');
+          });
+          const delBtn = row.querySelector('[data-action="delete"]');
+          if (delBtn) {
+            delBtn.addEventListener('click', async () => {
+              try {
+                await backendDeleteCircuit(isPub ? 'public' : 'private', c.id);
+                showToast(`已刪除${isPub ? '公開範例' : '私人電路'}「${c.name}」`, 'info');
+              } catch (err) {
+                showToast(err.message || '刪除失敗', 'error');
+              }
+            });
+          }
+          listEl.appendChild(row);
+        });
+      }
+
+      // =========================================================================
+      // 9. Wiring, Presets & Offline Export/Import
+      // =========================================================================
+      function mergeCircuitsList(incoming, intoList) {
+        const result = [...intoList];
+        const byId = new Set(result.map(c => c.id));
+        const byName = new Map(result.map((c, i) => [c.name, i]));
+        (incoming || []).forEach(c => {
+          if (!c || typeof c.name !== 'string' || !Array.isArray(c.wires)) return;
+          const clean = {
+            id: typeof c.id === 'string' ? c.id : `c_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            name: c.name.trim() || '未命名電路',
+            wires: c.wires.filter(w => w && TERMINAL_LABELS[w.from] && TERMINAL_LABELS[w.to]),
+            switches: c.switches || {},
+            savedAt: c.savedAt || '',
+          };
+          if (byId.has(clean.id)) return;
+          if (byName.has(clean.name)) result[byName.get(clean.name)] = clean;
+          else {
+            result.push(clean);
+            byId.add(clean.id);
+            byName.set(clean.name, result.length - 1);
+          }
+        });
+        return result;
+      }
+
+      function encodeShareCode(circuits) {
+        const json = JSON.stringify(circuits);
+        const bytes = new TextEncoder().encode(json);
+        let bin = '';
+        bytes.forEach(b => { bin += String.fromCharCode(b); });
+        return 'WIRING1:' + btoa(bin);
+      }
+
+      function decodeShareCode(code) {
+        const trimmed = (code || '').trim();
+        const payload = trimmed.startsWith('WIRING1:') ? trimmed.slice(8) : trimmed;
+        const bin = atob(payload);
+        const bytes = Uint8Array.from(bin, ch => ch.charCodeAt(0));
+        const parsed = JSON.parse(new TextDecoder().decode(bytes));
+        if (!Array.isArray(parsed)) throw new Error('invalid');
+        return parsed;
+      }
+
+      function exportSharedHtml() {
+        const bundle = state.publicPresets.length > 0 ? state.publicPresets : state.privateCircuits;
+        if (bundle.length === 0) {
+          showToast('目前尚無已儲存的電路可匯出！', 'warn');
+          return;
+        }
+        try {
+          const clone = document.documentElement.cloneNode(true);
+          clone.querySelectorAll('head style').forEach(st => {
+            if (st.id !== 'app-custom-style') st.remove();
+          });
+          ['#wires-layer', '#lamps-grid', '#s3-grid', '#s4-grid', '#public-presets-optgroup', '#saved-circuits-optgroup', '#footer-lamp-status', '#toast-container', '#wire-list-body', '#saved-circuits-list'].forEach(sel => {
+            const el = clone.querySelector(sel);
+            if (el) el.innerHTML = '';
+          });
+          const cp = clone.querySelector('#color-picker');
+          if (cp) cp.innerHTML = '<span class="text-[11px] text-slate-400 mr-0.5 hidden md:inline">線色</span>';
+          ['#save-modal', '#wire-modal', '#auth-modal', '#short-alert', '#preview-wire'].forEach(sel => {
+            const el = clone.querySelector(sel);
+            if (el) el.classList.add('hidden');
+          });
+          clone.querySelectorAll('.terminal-btn').forEach(b => {
+            b.classList.remove('is-selected', 'volt-live', 'volt-neutral', 'volt-mid', 'volt-short');
+          });
+          const safeJson = JSON.stringify(bundle).replace(/</g, '\\u003c');
+          const markerRegex = /\/\*__EMBEDDED_CIRCUITS_START__\*\/[\s\S]*?\/\*__EMBEDDED_CIRCUITS_END__\*\//;
+          clone.querySelectorAll('script').forEach(sc => {
+            if (!sc.src && markerRegex.test(sc.textContent)) {
+              sc.textContent = sc.textContent.replace(
+                markerRegex,
+                `/*__EMBEDDED_CIRCUITS_START__*/\n      const EMBEDDED_CIRCUITS = ${safeJson};\n      /*__EMBEDDED_CIRCUITS_END__*/`
+              );
+            }
+          });
+          const htmlText = '<!DOCTYPE html>\n' + clone.outerHTML;
+          const blob = new Blob([htmlText], { type: 'text/html;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = '電燈配線模擬盤_離線分享版.html';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showToast(`已匯出含 ${bundle.length} 組電路的離線 HTML 檔！`, 'success');
+        } catch (e) {
+          showToast('匯出 HTML 失敗', 'error');
+        }
+      }
+
+      function copyShareCode() {
+        const bundle = state.saveModalTab === 'public' ? state.publicPresets : state.privateCircuits;
+        if (bundle.length === 0) {
+          showToast('目前分頁沒有可複製的電路！', 'warn');
+          return;
+        }
+        const code = encodeShareCode(bundle);
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(code).then(() => {
+            showToast(`已複製 ${bundle.length} 組電路的分享碼！`, 'success');
+          }).catch(() => fallbackCopyText(code));
+        } else {
+          fallbackCopyText(code);
+        }
+      }
+
+      function fallbackCopyText(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('已複製電路分享碼！', 'success');
+        } catch (e) {
+          showToast('無法自動複製', 'warn');
+        }
+        ta.remove();
+      }
+
+      function addWire(from, to, color = state.selectedColor, silent = false) {
+        if (from === to) return false;
+        const exists = state.wires.some(
+          w => (w.from === from && w.to === to) || (w.from === to && w.to === from)
+        );
+        if (exists) {
+          if (!silent) showToast('這兩個端子之間已經有導線連接了', 'warn');
+          return false;
+        }
+        state.wires.push({ id: state.nextWireId++, from, to, color });
+        if (!silent) playSound('wire');
+        return true;
+      }
+
+      function deleteWire(wireId) {
+        const idx = state.wires.findIndex(w => w.id === wireId);
+        if (idx === -1) return;
+        state.wires.splice(idx, 1);
+        playSound('cut');
+        updateAllUI();
+      }
+
+      function cancelPendingWire() {
+        state.pendingTerminal = null;
+        document.getElementById('preview-wire').classList.add('hidden');
+        document.querySelectorAll('.terminal-btn.is-selected').forEach(b => b.classList.remove('is-selected'));
+      }
+
+      function setMode(mode) {
+        state.mode = mode;
+        cancelPendingWire();
+        const btnWire = document.getElementById('btn-mode-wire');
+        const btnCut = document.getElementById('btn-mode-cut');
+        const board = document.getElementById('board-container');
+        if (mode === 'wire') {
+          btnWire.className = 'px-2.5 py-1 text-xs font-medium rounded-md transition flex items-center gap-1.5 bg-sky-600 text-white shadow';
+          btnCut.className = 'px-2.5 py-1 text-xs font-medium rounded-md transition flex items-center gap-1.5 text-slate-300 hover:text-white';
+          board.classList.remove('mode-cut');
+        } else {
+          btnCut.className = 'px-2.5 py-1 text-xs font-medium rounded-md transition flex items-center gap-1.5 bg-rose-600 text-white shadow';
+          btnWire.className = 'px-2.5 py-1 text-xs font-medium rounded-md transition flex items-center gap-1.5 text-slate-300 hover:text-white';
+          board.classList.add('mode-cut');
+        }
+      }
+
+      function applyCircuitData(found, labelPrefix) {
+        if (found.switches) {
+          Object.keys(state.switches).forEach(k => {
+            if (found.switches[k] === 0 || found.switches[k] === 1) state.switches[k] = found.switches[k];
+          });
+        }
+        (found.wires || []).forEach(w => {
+          if (TERMINAL_LABELS[w.from] && TERMINAL_LABELS[w.to]) addWire(w.from, w.to, w.color || '#ef4444', true);
+        });
+        showToast(`已載入${labelPrefix}：「${found.name}」`, 'success');
+      }
+
+      function loadPreset(presetKey) {
+        if (!presetKey) return;
+        cancelPendingWire();
+        state.wires = [];
+        state.breakerTripped = false;
+        state.breakerOn = true;
+        Object.keys(state.switches).forEach(k => { state.switches[k] = 0; });
+
+        const RED = '#ef4444';
+        const WHITE = '#e2e8f0';
+        const YELLOW = '#eab308';
+        const BLUE = '#3b82f6';
+        const GREEN = '#22c55e';
+        const PURPLE = '#a855f7';
+
+        if (presetKey.startsWith('public:')) {
+          const id = presetKey.slice(7);
+          const found = state.publicPresets.find(c => c.id === id);
+          if (!found) { showToast('找不到該公開範例', 'error'); return; }
+          applyCircuitData(found, '公開範例');
+        } else if (presetKey.startsWith('private:')) {
+          const id = presetKey.slice(8);
+          const found = state.privateCircuits.find(c => c.id === id);
+          if (!found) { showToast('找不到該私人電路', 'error'); return; }
+          applyCircuitData(found, '私人電路');
+        } else if (presetKey === 'preset_2way') {
+          addWire('PWR_L', 'S31_0', RED, true);
+          addWire('S31_1', 'S32_1', YELLOW, true);
+          addWire('S31_3', 'S32_3', BLUE, true);
+          addWire('S32_0', 'L1_a', PURPLE, true);
+          addWire('L1_b', 'PWR_N', WHITE, true);
+          showToast('已載入：兩處控制 L1（S31 + S32）', 'success');
+        } else if (presetKey === 'preset_3way') {
+          addWire('PWR_L', 'S31_0', RED, true);
+          addWire('S31_1', 'S41_1', YELLOW, true);
+          addWire('S31_3', 'S41_3', BLUE, true);
+          addWire('S41_2', 'S32_1', YELLOW, true);
+          addWire('S41_4', 'S32_3', BLUE, true);
+          addWire('S32_0', 'L1_a', PURPLE, true);
+          addWire('L1_b', 'PWR_N', WHITE, true);
+          showToast('已載入：三處控制 L1（S31 + S41 + S32）', 'success');
+        } else if (presetKey === 'preset_all') {
+          addWire('PWR_L', 'J1', RED, true);
+          addWire('PWR_N', 'J2', WHITE, true);
+          addWire('J1', 'S31_0', RED, true);
+          addWire('S31_1', 'S41_1', YELLOW, true);
+          addWire('S31_3', 'S41_3', BLUE, true);
+          addWire('S41_2', 'S42_1', YELLOW, true);
+          addWire('S41_4', 'S42_3', BLUE, true);
+          addWire('S42_2', 'S32_1', YELLOW, true);
+          addWire('S42_4', 'S32_3', BLUE, true);
+          addWire('S32_0', 'L1_a', PURPLE, true);
+          addWire('L1_b', 'J2', WHITE, true);
+
+          addWire('J1', 'S33_0', RED, true);
+          addWire('S33_1', 'S43_1', GREEN, true);
+          addWire('S33_3', 'S43_3', BLUE, true);
+          addWire('S43_2', 'S34_1', GREEN, true);
+          addWire('S43_4', 'S34_3', BLUE, true);
+          addWire('S34_0', 'L2_a', PURPLE, true);
+          addWire('L2_b', 'J2', WHITE, true);
+
+          addWire('J1', 'S44_1', RED, true);
+          addWire('S44_2', 'L3_a', PURPLE, true);
+          addWire('L3_b', 'J2', WHITE, true);
+          showToast('已載入：三燈獨立多處控制全元件範例', 'success');
+        }
+
+        playSound('wire');
+        updateAllUI();
+      }
+
+      function renderWireListModal() {
+        const body = document.getElementById('wire-list-body');
+        document.getElementById('modal-wire-count').textContent = `共 ${state.wires.length} 條導線`;
+        if (state.wires.length === 0) {
+          body.innerHTML = '<div class="text-center text-slate-500 py-8">目前尚未接上任何導線。</div>';
+          return;
+        }
+        body.innerHTML = '';
+        state.wires.forEach((w, idx) => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between gap-2 bg-slate-800/70 border border-slate-700/70 rounded-lg px-3 py-2';
+          row.innerHTML = `
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="font-mono-num text-slate-500 text-[11px] w-5">#${idx + 1}</span>
+              <span class="w-3 h-3 rounded-full shrink-0 border border-white/30" style="background-color:${w.color}"></span>
+              <span class="text-slate-200 truncate">${TERMINAL_LABELS[w.from]} <span class="text-slate-500">↔</span> ${TERMINAL_LABELS[w.to]}</span>
+            </div>
+            <button type="button" class="text-rose-400 hover:text-rose-200 hover:bg-rose-500/20 px-2 py-1 rounded text-[11px] font-medium shrink-0 transition">拆除</button>
+          `;
+          row.querySelector('button').addEventListener('click', () => deleteWire(w.id));
+          body.appendChild(row);
+        });
+      }
+
+      // =========================================================================
+      // 10. Event Listeners & PWA Install Hook
+      // =========================================================================
+      let deferredInstallPrompt = null;
+
+      function bindEvents() {
+        const board = document.getElementById('board-container');
+        const previewWire = document.getElementById('preview-wire');
+
+        // PWA Install Prompt
+        window.addEventListener('beforeinstallprompt', (e) => {
+          e.preventDefault();
+          deferredInstallPrompt = e;
+          document.getElementById('btn-install-pwa').classList.remove('hidden');
+        });
+        document.getElementById('btn-install-pwa').addEventListener('click', async () => {
+          if (!deferredInstallPrompt) return;
+          deferredInstallPrompt.prompt();
+          await deferredInstallPrompt.userChoice;
+          deferredInstallPrompt = null;
+          document.getElementById('btn-install-pwa').classList.add('hidden');
+        });
+
+        // Board clicks
+        board.addEventListener('click', (e) => {
+          const termBtn = e.target.closest('.terminal-btn');
+          if (termBtn) {
+            e.stopPropagation();
+            if (state.mode === 'cut') {
+              showToast('目前為剪線模式，請直接點擊導線拆除，或切換回接線模式', 'info');
+              return;
+            }
+            const tId = termBtn.dataset.terminal;
+            if (!state.pendingTerminal) {
+              state.pendingTerminal = tId;
+              termBtn.classList.add('is-selected');
+              const p1 = getTerminalCenter(tId);
+              previewWire.setAttribute('stroke', state.selectedColor);
+              previewWire.setAttribute('d', `M ${p1.x} ${p1.y} L ${p1.x} ${p1.y}`);
+              previewWire.classList.remove('hidden');
+            } else if (state.pendingTerminal === tId) {
+              cancelPendingWire();
+            } else {
+              const added = addWire(state.pendingTerminal, tId, state.selectedColor);
+              cancelPendingWire();
+              if (added) updateAllUI();
+            }
+            return;
+          }
+
+          const swBtn = e.target.closest('[data-switch]');
+          if (swBtn) {
+            e.stopPropagation();
+            const swId = swBtn.dataset.switch;
+            state.switches[swId] = state.switches[swId] === 0 ? 1 : 0;
+            playSound('switch');
+            updateAllUI();
+            return;
+          }
+
+          if (state.pendingTerminal) cancelPendingWire();
+        });
+
+        board.addEventListener('mousemove', (e) => {
+          if (!state.pendingTerminal) return;
+          const bRect = board.getBoundingClientRect();
+          const p1 = getTerminalCenter(state.pendingTerminal);
+          previewWire.setAttribute('d', computeWirePath(p1, { x: e.clientX - bRect.left, y: e.clientY - bRect.top }, 0));
+        });
+
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            cancelPendingWire();
+            document.getElementById('wire-modal').classList.add('hidden');
+            document.getElementById('save-modal').classList.add('hidden');
+            document.getElementById('auth-modal').classList.add('hidden');
+          } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+            if (state.wires.length > 0 && document.activeElement.tagName !== 'INPUT') {
+              e.preventDefault();
+              state.wires.pop();
+              playSound('cut');
+              updateAllUI();
+            }
+          }
+        });
+
+        function toggleOrResetBreaker() {
+          if (state.breakerTripped) {
+            state.breakerTripped = false;
+            state.breakerOn = true;
+            playSound('switch');
+            updateAllUI();
+            if (!state.breakerTripped) showToast('NFB 已復歸並正常送電', 'success');
+          } else {
+            state.breakerOn = !state.breakerOn;
+            playSound('switch');
+            updateAllUI();
+          }
+        }
+        document.getElementById('btn-nfb').addEventListener('click', toggleOrResetBreaker);
+        document.getElementById('btn-reset-breaker-banner').addEventListener('click', toggleOrResetBreaker);
+
+        document.getElementById('btn-mode-wire').addEventListener('click', () => setMode('wire'));
+        document.getElementById('btn-mode-cut').addEventListener('click', () => setMode('cut'));
+
+        document.getElementById('btn-toggle-voltage').addEventListener('click', () => {
+          state.showVoltage = !state.showVoltage;
+          const btn = document.getElementById('btn-toggle-voltage');
+          btn.className = state.showVoltage
+            ? 'px-2.5 py-1.5 text-xs font-medium rounded-lg border transition flex items-center gap-1.5 bg-amber-500/15 border-amber-400/50 text-amber-300 hover:bg-amber-500/25'
+            : 'px-2.5 py-1.5 text-xs font-medium rounded-lg border transition flex items-center gap-1.5 bg-slate-800 border-slate-700 text-slate-400 hover:text-slate-200';
+          updateAllUI();
+        });
+
+        document.getElementById('preset-select').addEventListener('change', (e) => {
+          if (e.target.value) {
+            loadPreset(e.target.value);
+            e.target.value = '';
+          }
+        });
+
+        // Auth Modal Controls
+        function openAuthModal() {
+          updateAuthUI();
+          document.getElementById('auth-modal').classList.remove('hidden');
+        }
+        document.getElementById('btn-account').addEventListener('click', openAuthModal);
+        document.getElementById('btn-prompt-login').addEventListener('click', () => {
+          document.getElementById('save-modal').classList.add('hidden');
+          openAuthModal();
+        });
+        document.getElementById('btn-close-auth-modal').addEventListener('click', () => {
+          document.getElementById('auth-modal').classList.add('hidden');
+        });
+        document.getElementById('auth-modal').addEventListener('click', (e) => {
+          if (e.target.id === 'auth-modal') document.getElementById('auth-modal').classList.add('hidden');
+        });
+        document.getElementById('btn-auth-open-save').addEventListener('click', () => {
+          document.getElementById('auth-modal').classList.add('hidden');
+          openSaveModal();
+        });
+
+        function setAuthTab(mode) {
+          state.authMode = mode;
+          const tLogin = document.getElementById('tab-auth-login');
+          const tReg = document.getElementById('tab-auth-register');
+          const submitBtn = document.getElementById('btn-auth-submit');
+          if (mode === 'login') {
+            tLogin.className = 'py-1.5 text-xs font-semibold rounded-md bg-indigo-600 text-white transition';
+            tReg.className = 'py-1.5 text-xs font-semibold rounded-md text-slate-400 hover:text-white transition';
+            submitBtn.textContent = '登入';
+          } else {
+            tReg.className = 'py-1.5 text-xs font-semibold rounded-md bg-emerald-600 text-white transition';
+            tLogin.className = 'py-1.5 text-xs font-semibold rounded-md text-slate-400 hover:text-white transition';
+            submitBtn.textContent = '註冊並登入';
+          }
+        }
+        document.getElementById('tab-auth-login').addEventListener('click', () => setAuthTab('login'));
+        document.getElementById('tab-auth-register').addEventListener('click', () => setAuthTab('register'));
+
+        document.getElementById('auth-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const email = document.getElementById('auth-email').value;
+          const pw = document.getElementById('auth-password').value;
+          try {
+            if (state.authMode === 'login') await backendLogin(email, pw);
+            else await backendRegister(email, pw);
+            document.getElementById('auth-password').value = '';
+            document.getElementById('auth-modal').classList.add('hidden');
+            showToast(state.user && state.user.isAdmin ? '已登入管理員帳號（最高權限）' : '登入成功！', 'success');
+          } catch (err) {
+            showToast(err.message || '登入失敗', 'error');
+          }
+        });
+
+        document.getElementById('btn-google-login').addEventListener('click', async () => {
+          try {
+            await backendGoogleLogin();
+            document.getElementById('auth-modal').classList.add('hidden');
+            showToast('Google 帳號登入成功！', 'success');
+          } catch (err) {
+            showToast(err.message || 'Google 登入失敗', 'error');
+          }
+        });
+
+        document.getElementById('btn-logout').addEventListener('click', async () => {
+          await backendLogout();
+          document.getElementById('auth-modal').classList.add('hidden');
+          showToast('已登出帳號', 'info');
+        });
+
+        // Demo Quick-Login Buttons
+        document.getElementById('btn-demo-admin').addEventListener('click', () => {
+          demoSetSession('demo_admin_001', ADMIN_EMAIL);
+          document.getElementById('auth-modal').classList.add('hidden');
+          showToast('已切換為「👑 管理員」身分，現在可以發布公開範例！', 'success');
+        });
+        document.getElementById('btn-demo-user-a').addEventListener('click', () => {
+          demoSetSession('demo_user_a', 'userA@demo.local');
+          document.getElementById('auth-modal').classList.add('hidden');
+          showToast('已切換為「使用者 A」（僅可存取自己的私人電路）', 'info');
+        });
+        document.getElementById('btn-demo-user-b').addEventListener('click', () => {
+          demoSetSession('demo_user_b', 'userB@demo.local');
+          document.getElementById('auth-modal').classList.add('hidden');
+          showToast('已切換為「使用者 B」（看不到使用者 A 的私人電路）', 'info');
+        });
+
+        // Save Modal Controls
+        function openSaveModal() {
+          if (state.user && state.user.isAdmin) state.saveModalTab = 'public';
+          else state.saveModalTab = 'private';
+          renderSaveModalUI();
+          const input = document.getElementById('save-circuit-name');
+          if (state.user) {
+            const count = state.user.isAdmin ? state.publicPresets.length : state.privateCircuits.length;
+            input.value = state.user.isAdmin ? `公開範例 ${count + 1}` : `我的電路 ${count + 1}`;
+          }
+          document.getElementById('save-modal').classList.remove('hidden');
+          if (state.user) setTimeout(() => { input.focus(); input.select(); }, 30);
+        }
+
+        document.getElementById('btn-save-circuit').addEventListener('click', openSaveModal);
+        document.getElementById('btn-close-save-modal').addEventListener('click', () => {
+          document.getElementById('save-modal').classList.add('hidden');
+        });
+        document.getElementById('btn-close-save-modal-footer').addEventListener('click', () => {
+          document.getElementById('save-modal').classList.add('hidden');
+        });
+        document.getElementById('save-modal').addEventListener('click', (e) => {
+          if (e.target.id === 'save-modal') document.getElementById('save-modal').classList.add('hidden');
+        });
+
+        document.getElementById('tab-list-private').addEventListener('click', () => {
+          state.saveModalTab = 'private';
+          renderSaveModalUI();
+        });
+        document.getElementById('tab-list-public').addEventListener('click', () => {
+          state.saveModalTab = 'public';
+          renderSaveModalUI();
+        });
+
+        document.getElementById('save-circuit-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          if (!state.user) {
+            showToast('請先登入帳號再儲存電路', 'warn');
+            return;
+          }
+          if (state.wires.length === 0) {
+            showToast('盤面上還沒有任何導線，請先接線再儲存！', 'warn');
+            return;
+          }
+          const input = document.getElementById('save-circuit-name');
+          const scopeRadio = document.querySelector('input[name="save-scope"]:checked');
+          const scope = (state.user.isAdmin && scopeRadio && scopeRadio.value === 'public') ? 'public' : 'private';
+          const name = input.value.trim() || (scope === 'public' ? `公開範例 ${state.publicPresets.length + 1}` : `我的電路 ${state.privateCircuits.length + 1}`);
+          const now = new Date();
+          const pad = n => String(n).padStart(2, '0');
+          const savedAt = `${now.getMonth() + 1}/${now.getDate()} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+
+          try {
+            const status = await backendSaveCircuit(scope, {
+              name,
+              wires: state.wires.map(w => ({ from: w.from, to: w.to, color: w.color })),
+              switches: { ...state.switches },
+              savedAt,
+            });
+            state.saveModalTab = scope;
+            renderSaveModalUI();
+            playSound('wire');
+            const targetLabel = scope === 'public' ? '公開範例電路（所有人可見）' : '我的私人電路';
+            showToast(`已${status === 'updated' ? '更新' : '儲存'}「${name}」至${targetLabel}！`, 'success');
+            input.value = '';
+          } catch (err) {
+            showToast(err.message || '儲存失敗', 'error');
+          }
+        });
+
+        document.getElementById('btn-export-html').addEventListener('click', exportSharedHtml);
+        document.getElementById('btn-copy-share-code').addEventListener('click', copyShareCode);
+        document.getElementById('import-code-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          if (!state.user) {
+            showToast('請先登入帳號再匯入分享碼', 'warn');
+            return;
+          }
+          const input = document.getElementById('import-share-code');
+          const raw = input.value.trim();
+          if (!raw) { showToast('請先貼上電路分享碼', 'warn'); return; }
+          try {
+            const imported = decodeShareCode(raw);
+            if (imported.length === 0) { showToast('分享碼沒有有效電路', 'warn'); return; }
+            for (const c of imported) {
+              await backendSaveCircuit('private', {
+                name: c.name || '匯入的電路',
+                wires: c.wires || [],
+                switches: c.switches || {},
+                savedAt: c.savedAt || '',
+              });
+            }
+            input.value = '';
+            playSound('wire');
+            showToast(`成功匯入 ${imported.length} 組電路到「我的私人電路」！`, 'success');
+          } catch (err) {
+            showToast('分享碼格式不正確', 'error');
+          }
+        });
+
+        // Undo / Clear / Wire List / Sound
+        document.getElementById('btn-undo').addEventListener('click', () => {
+          if (state.wires.length === 0) return;
+          state.wires.pop();
+          playSound('cut');
+          updateAllUI();
+        });
+        document.getElementById('btn-clear').addEventListener('click', () => {
+          if (state.wires.length === 0) { showToast('盤面上目前沒有導線', 'info'); return; }
+          cancelPendingWire();
+          state.wires = [];
+          state.breakerTripped = false;
+          state.breakerOn = true;
+          playSound('cut');
+          updateAllUI();
+          showToast('已清除所有導線', 'info');
+        });
+        document.getElementById('btn-wire-list').addEventListener('click', () => {
+          renderWireListModal();
+          document.getElementById('wire-modal').classList.remove('hidden');
+        });
+        document.getElementById('btn-close-modal').addEventListener('click', () => {
+          document.getElementById('wire-modal').classList.add('hidden');
+        });
+        document.getElementById('btn-close-modal-footer').addEventListener('click', () => {
+          document.getElementById('wire-modal').classList.add('hidden');
+        });
+        document.getElementById('wire-modal').addEventListener('click', (e) => {
+          if (e.target.id === 'wire-modal') document.getElementById('wire-modal').classList.add('hidden');
+        });
+        document.getElementById('btn-sound').addEventListener('click', () => {
+          state.soundEnabled = !state.soundEnabled;
+          document.getElementById('icon-sound-on').classList.toggle('hidden', !state.soundEnabled);
+          document.getElementById('icon-sound-off').classList.toggle('hidden', state.soundEnabled);
+        });
+
+        let resizeTimer = null;
+        window.addEventListener('resize', () => {
+          clearTimeout(resizeTimer);
+          resizeTimer = setTimeout(() => renderWires(), 40);
+        });
+      }
+
+      // =========================================================================
+      // 11. Init
+      // =========================================================================
+      function init() {
+        buildColorPicker();
+        buildLamps();
+        buildS3Switches();
+        buildS4Switches();
+        bindEvents();
+        updateAllUI();
+        initCloudBackend();
+        requestAnimationFrame(() => renderWires());
+        if ('serviceWorker' in navigator) {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        }
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</body>
+</html>

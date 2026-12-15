@@ -1,0 +1,23 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 請將下方 Email 改成你自己的管理員帳號（需與 index.html 的 ADMIN_EMAIL 一致）
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email == 'your-admin-email@gmail.com';
+    }
+
+    // 1. 公開範例電路：所有人皆可讀取（含未登入訪客），但只有管理員能新增／修改／刪除
+    match /public_presets/{presetId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // 2. 使用者私人電路：只有該帳號本人（或最高管理員）可以讀寫
+    match /users/{userId}/circuits/{circuitId} {
+      allow read, write: if request.auth != null
+        && (request.auth.uid == userId || isAdmin());
+    }
+  }
+}
