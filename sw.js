@@ -1,4 +1,4 @@
-const CACHE_NAME = 'wiring-sim-pwa-v1';
+const CACHE_NAME = 'wiring-sim-pwa-v2';
 const ASSETS = [
   './',
   './index.html',
