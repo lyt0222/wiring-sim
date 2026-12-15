@@ -810,15 +810,7 @@
       async function backendGoogleLogin() {
         if (!fbAuth) return;
         const provider = new window.firebase.auth.GoogleAuthProvider();
-        try {
-          await fbAuth.signInWithPopup(provider);
-        } catch (err) {
-          if (err && (err.code === 'auth/popup-blocked' || err.code === 'auth/operation-not-supported-in-this-environment')) {
-            await fbAuth.signInWithRedirect(provider);
-            return;
-          }
-          throw err;
-        }
+        await fbAuth.signInWithPopup(provider);
       }
 
       async function backendLogout() {
